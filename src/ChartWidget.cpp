@@ -11,56 +11,43 @@ using namespace mv::gui;
 // ChartCommObject
 // =============================================================================
 
-ChartCommObject::ChartCommObject() :
-    _selectedIDsFromJS()
+ChartCommObject::ChartCommObject() : _selectedIDsFromJS()
 {
 }
 
-void ChartCommObject::js_qt_passSelectionToQt(const QString& data){
+void ChartCommObject::js_qt_passSelectionToQt(const QString &data)
+{
     _selectedIDsFromJS.clear();
-   
+    _selectedTopIDSFromJS.clear();
 
-    if (data!="")
+    if (data != "")
     {
         QStringList twoList = data.split(" $topsplit$ ");
 
-        if (twoList.size()==2)
+        if (twoList.size() == 2)
         {
             QStringList list = twoList[0].split(" @%$,$%@ ");
-            for (const auto& item : list) {
+            for (const auto &item : list)
+            {
                 _selectedIDsFromJS.push_back(item);
             }
 
-                _selectedTopIDSFromJS= twoList[1];
-
+            _selectedTopIDSFromJS = twoList[1];
         }
-        /*
-        // data.split(" @%$,$%@ ") and store in _selectedIDsFromJS.push_back
-        QStringList list = data.split(" @%$,$%@ ");
-        for (const auto& item : list) {
-            _selectedIDsFromJS.push_back(item);
-        }
-        */
-        //qDebug() << "ChartCommObject::js_qt_passSelectionToQt: Not empty";// Selected items : " << _selectedIDsFromJS[0]; // in this case we know that it is only one
-    }    
-    else
-    {
-        qDebug() << "ChartCommObject::js_qt_passSelectionToQt: Empty";
     }
     // Notify ManiVault core and thereby other plugins about new selection
     emit passSelectionToCore(_selectedIDsFromJS, _selectedTopIDSFromJS);
 }
 
-
-void ChartCommObject::js_qt_passClusterOrderToQT(const QString& data) {
-
-    // Notify ManiVault core and thereby other plugins about new selection
+void ChartCommObject::js_qt_passClusterOrderToQT(const QString &data)
+{
+    // Forward the chart's updated cluster order to the plugin.
     emit passClusterOrderToCore(data);
 }
 
-void ChartCommObject::js_qt_passRightClickToQt(const QString& data) {
-
-    // Notify ManiVault core and thereby other plugins about new selection
+void ChartCommObject::js_qt_passRightClickToQt(const QString &data)
+{
+    // Forward the chart's right-clicked cluster to the plugin.
     emit passRightClickToCore(data);
 }
 
@@ -68,9 +55,7 @@ void ChartCommObject::js_qt_passRightClickToQt(const QString& data) {
 // ChartWidget
 // =============================================================================
 
-ChartWidget::ChartWidget(XSCClusterRankPlugin* viewJSPlugin):
-    _viewJSPlugin(viewJSPlugin),
-    _comObject()
+ChartWidget::ChartWidget(XSCClusterRankPlugin *viewJSPlugin) : _viewJSPlugin(viewJSPlugin), _comObject()
 {
     // For more info on drag&drop behavior, see the Cross-Species Comparison Cluster Rank View project
     setAcceptDrops(true);
@@ -91,4 +76,3 @@ void ChartWidget::initWebPage()
     // This call ensures data chart setup when this view plugin is opened via the context menu of a data set
     _viewJSPlugin->convertDataAndUpdateChart();
 }
-

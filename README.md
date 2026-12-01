@@ -1,10 +1,10 @@
 # XSCClusterRankPlugin
 
-A ManiVault view for examining genes through the cross-species cluster structure of their expression profiles. It builds a gene-wise hierarchical clustering from expression values, presents the resulting trees and summary statistics, and can compare a generated tree with a supplied `XSCTree` reference.
+A ManiVault view for exploring a three-level cluster hierarchy over point data. It renders an interactive icicle chart, maps chart selections back to the source point dataset, writes selected-cell counts into an `XSCTree` dataset, and can create a subsampled dataset while preserving child point and cluster data.
 
 ## Inputs and results
 
-The view consumes point data, cluster data, and an `XSCTree` dataset. The code constructs gene-level trees from species expression profiles and provides a chart/table-oriented inspection workflow, including gene summaries and tree similarity information when a reference tree is available. Input compatibility depends on how species and expression dimensions are represented in the selected datasets.
+The view uses a point dataset with top-, middle-, and bottom-level cluster datasets. An optional point embedding links selection updates, and a species cluster dataset plus an `XSCTree` target enable the selected-cell summary action. Subsampling can replace the source data or create a separate dataset.
 
 ## Follow the implementation
 
@@ -16,7 +16,7 @@ The view consumes point data, cluster data, and an `XSCTree` dataset. The code c
 
 ## Build
 
-Build with CMake 3.22+ in a ManiVault development environment with Qt 6 Widgets, WebEngineWidgets, and Concurrent; ManiVault Core, PointData, and ClusterData; and the `XSCTreeData` plugin available at build and runtime. The target requests C++17. `MV_CSCTD_INSTALL_DIR` can point to the installation containing XSCTreeData; `XSCTREEDATA_LINK_LIBRARY` can override its library path.
+Build with CMake 3.22+ in a ManiVault development environment with Qt 6 Widgets and WebEngineWidgets; ManiVault Core, PointData, and ClusterData; and the `XSCTreeData` plugin available at build and runtime. The target requires at least C++17; linked ManiVault targets may require a newer standard. `MV_CSCTD_INSTALL_DIR` can point to the installation containing XSCTreeData; `XSCTREEDATA_LINK_LIBRARY` can override its library path.
 
 ```powershell
 cmake -S . -B build -DManiVault_INSTALL_DIR="C:/Path/To/ManiVault"

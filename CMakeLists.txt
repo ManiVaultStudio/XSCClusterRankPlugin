@@ -8,7 +8,6 @@ PROJECT("XSCClusterRankPlugin")
 # -----------------------------------------------------------------------------
 # CMake Options
 # -----------------------------------------------------------------------------
-set(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_AUTOMOC ON)
 
@@ -22,12 +21,11 @@ endif(MSVC)
 # -----------------------------------------------------------------------------
 # Dependencies
 # -----------------------------------------------------------------------------
-if(NOT DEFINED MV_CSCTD_INSTALL_DIR) 
-    set(MV_CSCTD_INSTALL_DIR ${ManiVault_INSTALL_DIR} CACHE PATH "Directory where CellMorphologyData is installed")
+if(NOT DEFINED MV_CSCTD_INSTALL_DIR)
+    set(MV_CSCTD_INSTALL_DIR ${ManiVault_INSTALL_DIR} CACHE PATH "Directory where XSCTreeData is installed")
 endif()
 
-#find_package(OpenSSL REQUIRED)
-find_package(Qt6 COMPONENTS Widgets WebEngineWidgets Concurrent REQUIRED)
+find_package(Qt6 COMPONENTS Widgets WebEngineWidgets REQUIRED)
 
 find_package(ManiVault COMPONENTS Core PointData ClusterData CONFIG QUIET)
 
@@ -40,13 +38,9 @@ set(PLUGIN_SOURCES
     src/XSCClusterRankPlugin.cpp
     src/ChartWidget.h
     src/ChartWidget.cpp
-	src/SettingsAction.h
+    src/SettingsAction.h
     src/SettingsAction.cpp
     src/XSCClusterRankPlugin.json
-)
-
-set(PLUGIN_MOC_HEADERS
-    src/XSCClusterRankPlugin.h
 )
 
 set(WEB
@@ -60,15 +54,10 @@ set(WEB
 
 set(LIBS
     src/lib/Clustering/fastcluster.cpp
-	src/lib/Clustering/fastcluster.h
-	src/lib/Clustering/fastcluster_dm.h
-	src/lib/Clustering/fastcluster_R_dm.h
-	src/lib/JSONnlohmann/json.hpp
-	src/lib/JSONnlohmann/json_fwd.hpp
-	src/lib/Distance/annoylib.h
-	src/lib/Distance/kissrandom.h
-	src/lib/Distance/mman.h
-	src/lib/NewickComparator/newick_comparator.h
+    src/lib/Clustering/fastcluster.h
+    src/lib/Clustering/fastcluster_dm.h
+    src/lib/Clustering/fastcluster_R_dm.h
+    src/lib/JSONnlohmann/json.hpp
 )
 
 set(AUX
@@ -77,10 +66,10 @@ set(AUX
 
 qt6_add_resources(RESOURCE_FILES res/XSCClusterRank_chart.qrc)
 
-source_group( Plugin FILES ${PLUGIN_SOURCES})
-source_group( Web FILES ${WEB})
-source_group( Aux FILES ${AUX})
-source_group( LibFiles FILES ${LIBS})
+source_group(Plugin FILES ${PLUGIN_SOURCES})
+source_group(Web FILES ${WEB})
+source_group(Aux FILES ${AUX})
+source_group(LibFiles FILES ${LIBS})
 
 # -----------------------------------------------------------------------------
 # CMake Target
@@ -94,13 +83,12 @@ add_library(${PROJECT_NAME} SHARED ${PLUGIN_SOURCES} ${AUX} ${WEB} ${RESOURCE_FI
 # Include ManiVault headers, including system data plugins
 target_include_directories(${PROJECT_NAME} PRIVATE "${ManiVault_INCLUDE_DIR}")
 target_include_directories(${PROJECT_NAME} PRIVATE "${MV_CSCTD_INSTALL_DIR}/$<CONFIGURATION>/include/")
-#target_include_directories(${PROJECT_NAME} PRIVATE "${PROJECT_SOURCE_DIR}/3rdparty/curl/include/")
 
 
 # -----------------------------------------------------------------------------
 # Target properties
 # -----------------------------------------------------------------------------
-# Request C++17
+# Require at least C++17; linked ManiVault targets may raise the standard.
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_17)
 
 
@@ -110,7 +98,6 @@ target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_17)
 # Link to Qt libraries
 target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Widgets)
 target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::WebEngineWidgets)
-target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Concurrent )
 
 
 # Allow override of plugin library path from the build system
@@ -131,7 +118,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE "${XSCTREEDATA_LINK_LIBRARY}")
 # -----------------------------------------------------------------------------
 # Target installation
 # -----------------------------------------------------------------------------
-# Install the shared plugin libary to the "Plugins" folder in the ManiVault install directory
+# Install the shared plugin library to the "Plugins" folder in the ManiVault install directory.
 install(TARGETS ${PROJECT_NAME}
     RUNTIME DESTINATION Plugins COMPONENT PLUGINS # Windows .dll
     LIBRARY DESTINATION Plugins COMPONENT PLUGINS # Linux/Mac .so
