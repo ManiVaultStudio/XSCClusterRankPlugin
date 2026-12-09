@@ -824,8 +824,8 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     );
     _subsamplingPopupMessage->setTextFormat(Qt::RichText); // Enable rich text formatting
     _subsamplingPopupMessage->setTextInteractionFlags(Qt::TextBrowserInteraction); // Enable link interaction
-    _subsamplingPopupMessage->setStandardButtons(QMessageBox::NoButton);
-    _subsamplingPopupMessage->setModal(true);
+    _subsamplingPopupMessage->setStandardButtons(QMessageBox::Close);
+    _subsamplingPopupMessage->setModal(false);
 
     //const auto filteredGeneNamesVariantUpdate = [this]() -> void
     //    {
@@ -998,7 +998,6 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     const auto updateSubsampleDataStart = [this]() -> void {
         _subsampleDataStart.setDisabled(true);
         auto mainPointsDataset = _mainPointsDataset.getCurrentDataset();
-        auto mainPointsDatasetId = mainPointsDataset->getId();
         auto speciesNamesDataset = _speciesNamesDataset.getCurrentDataset();
         auto topHierarchyDataset = _hierarchyTopClusterDataset.getCurrentDataset();
         auto middleHierarchyDataset = _hierarchyMiddleClusterDataset.getCurrentDataset();
@@ -1011,6 +1010,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
             return;
         }
 
+        auto mainPointsDatasetId = mainPointsDataset->getId();
         auto start = std::chrono::high_resolution_clock::now();
         auto subsampleLevel = _subsampleByLevel.getCurrentText();
         auto subsamplePercent = _subsamplePercentValue.getValue();
@@ -1020,6 +1020,12 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
         auto topLevelData = mv::data().getDataset<Clusters>(topHierarchyDataset->getId());
         auto middleLevelData = mv::data().getDataset<Clusters>(middleHierarchyDataset->getId());
         auto bottomLevelData = mv::data().getDataset<Clusters>(bottomHierarchyDataset->getId());
+
+        if (!speciesData.isValid() || !mainPointsData.isValid() || !topLevelData.isValid() || !middleLevelData.isValid() || !bottomLevelData.isValid()) {
+            qDebug() << "Cannot subsample: one or more selected datasets have an incompatible type or are no longer available.";
+            _subsampleDataStart.setDisabled(false);
+            return;
+        }
 
         auto tophierarchyClusters = topLevelData->getClusters();
         auto middlehierarchyClusters = middleLevelData->getClusters();
@@ -1071,6 +1077,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
             auto end = std::chrono::high_resolution_clock::now();
             std::chrono::duration<double> elapsed = end - start;
             qDebug() << "Elapsed time: " << elapsed.count() << " seconds";
+            _subsamplingPopupMessage->hide();
             _subsampleDataStart.setDisabled(false);
             return;
         }
@@ -1173,6 +1180,12 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
                 {
                     std::map<QString, std::pair<QColor, std::vector<int>>> clusterMap;
                     auto clusterData = mv::data().getDataset<Clusters>(idVal);
+                    if (!clusterData.isValid()) {
+                        qDebug() << "Cannot subsample: a child cluster dataset is no longer available.";
+                        _subsamplingPopupMessage->hide();
+                        _subsampleDataStart.setDisabled(false);
+                        return;
+                    }
                     auto clusters = clusterData->getClusters();
                     for (auto& cluster : clusters)
                     {
@@ -1200,10 +1213,16 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
                     PointDataStructChild pointDataValues;
                     pointDataValues.numPoints = finalIndicesSize;
                     auto childData = mv::data().getDataset<Points>(idVal);
+                    if (!childData.isValid() || childData->getNumPoints() < mainPointsNumofPoints) {
+                        qDebug() << "Cannot subsample: a child points dataset is unavailable or has fewer points than its parent.";
+                        _subsamplingPopupMessage->hide();
+                        _subsampleDataStart.setDisabled(false);
+                        return;
+                    }
                     auto childNumofDims = childData->getNumDimensions();
                     pointDataValues.numDimensions = childNumofDims;
                     pointDataValues.dimensionNames = childData->getDimensionNames();
-                    std::vector<float> pointVector(finalIndicesSize * mainPointsNumofDims);
+                    std::vector<float> pointVector(finalIndicesSize * childNumofDims);
                     
                     for (int i = 0; i < finalIndicesSize; i++)
                     {
