@@ -1,4 +1,5 @@
 #pragma once
+#include <Task.h>
 #include <actions/WidgetAction.h>
 #include <actions/IntegralAction.h>
 #include <actions/DecimalAction.h>
@@ -119,9 +120,9 @@ public: // Action getters
     TriggerAction& getRemoveTableSelection() { return _removeTableSelection; }
     TriggerAction& getSubsampleDataStart() { return _subsampleDataStart; }
     OptionAction& getSubsampleByLevel() { return _subsampleByLevel; }
+    DatasetPickerAction& getSubsampleSecondDataset() { return _subsampleSecondDataset; }
     DecimalAction& getSubsamplePercentValue() { return _subsamplePercentValue; }
     ToggleAction& getSubsampleInplace() { return _subsampleInplace; }
-    QMessageBox* getSubsamplingPopupMessage() const { return _subsamplingPopupMessage; }
     TriggerAction& getGenerateTreeDataFilesPerClusterStart() { return _generateTreeDataFilesPerClusterStart; }
     StringAction& getClusterOrder() { return _clusterOrder; }
     StringAction& getRightClickedCluster() { return _rightClickedCluster; }
@@ -136,7 +137,7 @@ public: // Action getters
     QString createJsonTreeFromNewick(QString tree, std::vector<QString> leafNames);
     void populatePointDataParent(QString& datasetId, PointDataStructParent& pointDataValues);
     void populatePointDataChild(QString& datasetId, PointDataStructChild& pointDataValues);
-    void populateClusterData(QString& datasetId, std::map<QString, std::pair<QColor, std::vector<int>>>& clusterMap);
+    void populateClusterData(const QString& datasetId, const QVector<Cluster>& clusters);
     void updateButtonTriggeredForTreeCreation();
     private:
         //QVariant createModelFromData(const QStringList& returnGeneList, const std::map<QString, std::map<QString, float>>& map, const QString& treeDatasetId, const float& treeSimilarityScore, const std::map<QString, std::vector<QString>>& geneCounter, const int& n);
@@ -181,6 +182,7 @@ protected:
     TriggerAction            _removeTableSelection;
     TriggerAction            _subsampleDataStart;
     OptionAction             _subsampleByLevel;
+    DatasetPickerAction      _subsampleSecondDataset;
     DecimalAction           _subsamplePercentValue;
     ToggleAction             _subsampleInplace;
     TriggerAction            _generateTreeDataFilesPerClusterStart;
@@ -188,5 +190,5 @@ protected:
     StringAction              _rightClickedCluster;
     TriggerAction              _clearRightClickedCluster;
     StringAction               _topSelectedHierarchyStatus;
-    QMessageBox*               _subsamplingPopupMessage;
+    mv::Task                   _subsamplingTask;
 };

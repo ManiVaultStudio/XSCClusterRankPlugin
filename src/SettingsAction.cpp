@@ -1,4 +1,5 @@
 #include "SettingsAction.h"
+#include "Subsampling.h"
 #include "XSCClusterRankPlugin.h"
 #include <vector>
 #include <numeric>
@@ -696,12 +697,14 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     _clusterOrder(this, "Cluster Order"),
     _subsampleDataStart(this, "Subsample Data"),
     _subsampleByLevel(this, "Subsample By Level"),
+    _subsampleSecondDataset(this, "Additional Cluster Dataset"),
     _subsamplePercentValue(this, "Subsample Percent Value"),
     _subsampleInplace(this, "Subsample Inplace"),
     _generateTreeDataFilesPerClusterStart(this, "Generate Tree Data Files Per Cluster"),
     _rightClickedCluster(this, "Right Clicked Cluster"),
     _clearRightClickedCluster(this, "Clear Right Clicked Cluster"),
-    _topSelectedHierarchyStatus(this, "Top Selected Hierarchy Status")
+    _topSelectedHierarchyStatus(this, "Top Selected Hierarchy Status"),
+    _subsamplingTask(this, "Subsampling", { mv::Task::GuiScope::Background })
     //_treeSimilarity(this, "Tree Similarity")
 {
     setSerializationName("CSCCR:Cross-Species Comparison Cluster Rank Settings");
@@ -754,7 +757,12 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     _removeTableSelection.setToolTip("Remove Table Selection");
     _subsampleDataStart.setToolTip("Subsample Data");
     _subsampleByLevel.setToolTip("Subsample By Level");
-    _subsamplePercentValue.setToolTip("Subsample Percent Value");
+    _subsamplePercentValue.setToolTip("Percentage of all main points to keep, rounded down to whole rows");
+    _subsampleSecondDataset.setToolTip("Optionally keep at least one cell from every cluster in a second dataset");
+    _subsampleSecondDataset.setFilterFunction([](mv::Dataset<DatasetImpl> dataset) {
+        return dataset->getDataType() == ClusterType;
+    });
+    _subsampleSecondDataset.setDefaultWidgetFlags(OptionAction::ComboBox | OptionAction::Clearable);
     _subsampleInplace.setToolTip("Subsample Inplace");
     _generateTreeDataFilesPerClusterStart.setToolTip("Generate Tree Data Files Per Cluster");
     //_treeSimilarity.setToolTip("Tree Similarity");
@@ -814,18 +822,6 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     connect(&_hierarchyBottomClusterDataset, &DatasetPickerAction::currentIndexChanged, this, hierarchyBottomClusterDatasetUpdate);
 
 
-
-    _subsamplingPopupMessage = new QMessageBox();
-    _subsamplingPopupMessage->setIcon(QMessageBox::Information);
-    _subsamplingPopupMessage->setWindowTitle("Computation process in progress");
-    _subsamplingPopupMessage->setText("Subsample process in progress");
-    _subsamplingPopupMessage->setInformativeText(
-        "This process may take some time based on the input data size, your memory and processor. <br> This popup will close automatically once initialization is complete. "
-    );
-    _subsamplingPopupMessage->setTextFormat(Qt::RichText); // Enable rich text formatting
-    _subsamplingPopupMessage->setTextInteractionFlags(Qt::TextBrowserInteraction); // Enable link interaction
-    _subsamplingPopupMessage->setStandardButtons(QMessageBox::Close);
-    _subsamplingPopupMessage->setModal(false);
 
     //const auto filteredGeneNamesVariantUpdate = [this]() -> void
     //    {
@@ -998,241 +994,199 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     const auto updateSubsampleDataStart = [this]() -> void {
         _subsampleDataStart.setDisabled(true);
         auto mainPointsDataset = _mainPointsDataset.getCurrentDataset();
-        auto speciesNamesDataset = _speciesNamesDataset.getCurrentDataset();
-        auto topHierarchyDataset = _hierarchyTopClusterDataset.getCurrentDataset();
-        auto middleHierarchyDataset = _hierarchyMiddleClusterDataset.getCurrentDataset();
-        auto bottomHierarchyDataset = _hierarchyBottomClusterDataset.getCurrentDataset();
-
-        if (!speciesNamesDataset.isValid() || !mainPointsDataset.isValid() || !topHierarchyDataset.isValid() || !middleHierarchyDataset.isValid() || !bottomHierarchyDataset.isValid()) {
-            qDebug() << "Datasets not valid! Cannot perform subsample operation. Select all datasets.";
+        const auto level = _subsampleByLevel.getCurrentText();
+        const auto primary = level == "Top" ? _hierarchyTopClusterDataset.getCurrentDataset()
+                           : level == "Middle" ? _hierarchyMiddleClusterDataset.getCurrentDataset()
+                           : _hierarchyBottomClusterDataset.getCurrentDataset();
+        const auto secondary = _subsampleSecondDataset.getCurrentDataset();
+        _subsamplingTask.setRunning();
+        const auto progress = [this](float value, const QString& description) {
+            _subsamplingTask.setProgressDescription(description);
+            _subsamplingTask.setProgress(value);
+            QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        };
+        progress(0, "Checking cluster memberships");
+        const auto reject = [this](const QString& message) {
+            _subsamplingTask.setProgressDescription(message);
+            _subsamplingTask.setAborted();
             _subsampleDataStart.setDisabled(false);
-
+            QMessageBox::warning(nullptr, "Cannot subsample", message);
+        };
+        if (!mainPointsDataset.isValid() || !primary.isValid()) {
+            reject("Select Main Points and the cluster dataset for the chosen hierarchy level.");
             return;
         }
-
         auto mainPointsDatasetId = mainPointsDataset->getId();
+        auto mainPointsData = mv::data().getDataset<Points>(mainPointsDatasetId);
         auto start = std::chrono::high_resolution_clock::now();
-        auto subsampleLevel = _subsampleByLevel.getCurrentText();
-        auto subsamplePercent = _subsamplePercentValue.getValue();
         auto subsampleInplace = _subsampleInplace.isChecked();
-        auto speciesData = mv::data().getDataset<Clusters>(speciesNamesDataset->getId());
-        auto mainPointsData = mv::data().getDataset<Points>(mainPointsDataset->getId());
-        auto topLevelData = mv::data().getDataset<Clusters>(topHierarchyDataset->getId());
-        auto middleLevelData = mv::data().getDataset<Clusters>(middleHierarchyDataset->getId());
-        auto bottomLevelData = mv::data().getDataset<Clusters>(bottomHierarchyDataset->getId());
 
-        if (!speciesData.isValid() || !mainPointsData.isValid() || !topLevelData.isValid() || !middleLevelData.isValid() || !bottomLevelData.isValid()) {
-            qDebug() << "Cannot subsample: one or more selected datasets have an incompatible type or are no longer available.";
-            _subsampleDataStart.setDisabled(false);
-            return;
-        }
 
-        auto tophierarchyClusters = topLevelData->getClusters();
-        auto middlehierarchyClusters = middleLevelData->getClusters();
-        auto bottomhierarchyClusters = bottomLevelData->getClusters();
-        auto speciesClusters = speciesData->getClusters();
-        auto mainPointsDimensions = mainPointsData->getDimensionNames();
-        auto mainPointsNumofDims = mainPointsData->getNumDimensions();
         auto mainPointsNumofPoints = mainPointsData->getNumPoints();
-
-        const size_t targetSubsampleSize = static_cast<size_t>(subsamplePercent / 100.0 * mainPointsNumofPoints);
-
-        if (targetSubsampleSize < 1) {
-            qDebug() << "Cannot perform subsampling. Number of points required by sampling is less than 1.";
-            auto end = std::chrono::high_resolution_clock::now();
-            std::chrono::duration<double> elapsed = end - start;
-            qDebug() << "Elapsed time: " << elapsed.count() << " seconds";
-            _subsampleDataStart.setDisabled(false);
+        // The percent control has two decimals. Integer arithmetic avoids truncating
+        // an integral row count due to floating-point rounding.
+        const auto basisPoints = static_cast<uint64_t>(std::llround(_subsamplePercentValue.getValue() * 100.0));
+        if (mainPointsNumofPoints > std::numeric_limits<int>::max()) {
+            reject("The dataset exceeds the supported range of row indices.");
             return;
         }
-
-        qDebug() << "Total indices in the dataset:" << mainPointsNumofPoints;
-        qDebug() << "Number of points that will be generated by sampling:" << targetSubsampleSize;
-        _subsamplingPopupMessage->show();
-        QApplication::processEvents();
-        std::vector<std::vector<int>> selectedHierarchyIndices;
-
-        if (subsampleLevel == "Top") {
-            for (auto& cluster : tophierarchyClusters) {
-                auto clusterIndices = cluster.getIndices();
-                selectedHierarchyIndices.push_back(convertToIntVector(clusterIndices));
+        const size_t target = basisPoints * mainPointsNumofPoints / 10000;
+        subsampling::Groups groups;
+        std::vector<int> labels(mainPointsNumofPoints);
+        size_t secondCount = 1;
+        for (const auto& dataset : {primary, secondary}) {
+            if (!dataset.isValid())
+                continue;
+            auto clusters = mv::data().getDataset<Clusters>(dataset->getId());
+            if (!clusters.isValid() || clusters->getParent() != mainPointsDataset) {
+                reject("Select cluster datasets belonging to Main Points.");
+                return;
             }
-        }
-        else if (subsampleLevel == "Middle") {
-
-            for (auto& cluster : middlehierarchyClusters) {
-                auto clusterIndices = cluster.getIndices();
-                selectedHierarchyIndices.push_back(convertToIntVector(clusterIndices));
-            }
-        }
-        else if (subsampleLevel == "Bottom") {
-
-            for (auto& cluster : bottomhierarchyClusters) {
-                auto clusterIndices = cluster.getIndices();
-                selectedHierarchyIndices.push_back(convertToIntVector(clusterIndices));
-            }
-        }
-        else {
-            qDebug() << "Invalid subsample level. Cannot perform subsampling.";
-            auto end = std::chrono::high_resolution_clock::now();
-            std::chrono::duration<double> elapsed = end - start;
-            qDebug() << "Elapsed time: " << elapsed.count() << " seconds";
-            _subsamplingPopupMessage->hide();
-            _subsampleDataStart.setDisabled(false);
-            return;
-        }
-        qDebug() << "Number of clusters in the hierarchy:" << selectedHierarchyIndices.size();
-
-        std::vector<int> finalIndices;
-        std::random_device rd;
-        std::mt19937 g(rd());
-        qDebug() << "Allocating and selecting points for subsampling...";
-
-        // A hierarchy level must partition the main point dataset for proportional
-        // stratified sampling to have a well-defined population.
-        std::vector<int> clusterForPoint(mainPointsNumofPoints, -1);
-        size_t coveredPointCount = 0;
-        bool validPartition = true;
-        for (size_t clusterIndex = 0; clusterIndex < selectedHierarchyIndices.size() && validPartition; ++clusterIndex) {
-            for (const int pointIndex : selectedHierarchyIndices[clusterIndex]) {
-                if (pointIndex < 0 || static_cast<size_t>(pointIndex) >= clusterForPoint.size() || clusterForPoint[pointIndex] != -1) {
-                    validPartition = false;
-                    break;
+            const bool first = groups.empty();
+            std::fill(labels.begin(), labels.end(), -1);
+            int index = 0;
+            for (const auto& cluster : clusters->getClusters()) {
+                const auto& rows = cluster.getIndices();
+                if (rows.empty()) {
+                    reject(QString("Cluster '%1' in '%2' contains no cells.").arg(cluster.getName(), dataset->getGuiName()));
+                    return;
                 }
-                clusterForPoint[pointIndex] = static_cast<int>(clusterIndex);
-                ++coveredPointCount;
+                for (auto row : rows) {
+                    if (row >= labels.size() || labels[row] != -1) {
+                        reject(QString("'%1' must assign each main point to exactly one cluster.").arg(dataset->getGuiName()));
+                        return;
+                    }
+                    labels[row] = index;
+                }
+                if (first)
+                    groups.emplace_back(rows.begin(), rows.end());
+                ++index;
+            }
+            if (!index || std::find(labels.begin(), labels.end(), -1) != labels.end()) {
+                reject(QString("'%1' must cover all main points.").arg(dataset->getGuiName()));
+                return;
+            }
+            if (!first)
+                secondCount = index;
+        }
+        if (!secondary.isValid())
+            std::fill(labels.begin(), labels.end(), 0);
+
+        progress(0.1f, "Selecting representative cells");
+        std::mt19937 random(std::random_device{}());
+        size_t minimum = 0;
+        auto finalIndices = subsampling::sample(std::move(groups), labels, secondCount, target, random, minimum);
+        if (target < minimum) {
+            reject(QString("The selected percentage keeps %1 of %2 rows. Covering every selected cluster requires at least %3 rows.")
+                .arg(target).arg(mainPointsNumofPoints).arg(minimum));
+            return;
+        }
+        std::vector<int> sampledPosition(mainPointsNumofPoints, -1);
+        for (int row : finalIndices)
+            sampledPosition[row] = 0;
+        finalIndices.clear();
+        // Preserve source order for sequential matrix reads and sorted cluster indices.
+        for (size_t row = 0; row < sampledPosition.size(); ++row) {
+            if (sampledPosition[row] == 0) {
+                sampledPosition[row] = static_cast<int>(finalIndices.size());
+                finalIndices.push_back(static_cast<int>(row));
             }
         }
-        if (!validPartition || coveredPointCount != clusterForPoint.size()) {
-            qDebug() << "Cannot subsample: selected hierarchy clusters do not form a disjoint partition of the main points dataset.";
-            _subsamplingPopupMessage->hide();
-            _subsampleDataStart.setDisabled(false);
+        auto finalIndicesSize = finalIndices.size();
+        std::map<QString, QVector<Cluster>> childrenClusterDatasets;
+        std::map<QString, PointDataStructChild> childrenPointDatasets;
+        const auto copyPoints = [&](const mv::Dataset<Points>& source, auto& output, float start, float span) {
+            const size_t dims = source->getNumDimensions();
+            if (source->isProxy() || (subsampleInplace && !source->isFull()) ||
+                dims == 0 || target > output.pointVector.max_size() / dims)
+                return false;
+            output.numDimensions = dims;
+            output.numPoints = target;
+            output.dimensionNames = source->getDimensionNames();
+            output.pointVector.reserve(target * dims);
+            const size_t chunk = std::max(size_t{1}, size_t{1048576} / dims);
+            const bool full = source->isFull();
+            const auto description = QString("Copying %1").arg(source->getGuiName());
+            QElapsedTimer timer;
+            timer.start();
+            for (size_t i = 0; i < target; i += chunk) {
+                const size_t stop = std::min(target, i + chunk);
+                bool valid = source->template constVisitFromBeginToEnd<bool>([&](auto begin, auto end) {
+                    const size_t rawRows = static_cast<size_t>(end - begin) / dims;
+                    for (size_t j = i; j < stop; ++j) {
+                        const size_t row = full ? finalIndices[j] : source->indices[finalIndices[j]];
+                        if (row >= rawRows)
+                            return false;
+                        const auto first = begin + row * dims;
+                        output.pointVector.insert(output.pointVector.end(), first, first + dims);
+                    }
+                    return true;
+                });
+                if (!valid)
+                    return false;
+                if (timer.elapsed() >= 80) {
+                    progress(start + span * stop / target, description);
+                    timer.restart();
+                }
+            }
+            return true;
+        };
+        progress(0.2f, "Copying sampled main points");
+        PointDataStructParent parentPointDataValues;
+        if (!copyPoints(mainPointsData, parentPointDataValues, 0.2f, 0.4f)) {
+            reject("Main Points could not be copied. Check the point storage and row indices.");
             return;
         }
 
-        // Largest-remainder allocation preserves cluster proportions while making
-        // the sum of per-cluster quotas exactly equal to the requested total.
-        std::vector<size_t> clusterSampleSizes(selectedHierarchyIndices.size(), 0);
-        std::vector<size_t> clusterRemainders(selectedHierarchyIndices.size(), 0);
-        size_t allocatedSize = 0;
-        for (size_t i = 0; i < selectedHierarchyIndices.size(); ++i) {
-            const uint64_t weightedSize = static_cast<uint64_t>(selectedHierarchyIndices[i].size()) * targetSubsampleSize;
-            clusterSampleSizes[i] = static_cast<size_t>(weightedSize / clusterForPoint.size());
-            clusterRemainders[i] = static_cast<size_t>(weightedSize % clusterForPoint.size());
-            allocatedSize += clusterSampleSizes[i];
-        }
-
-        std::vector<size_t> remainderOrder(selectedHierarchyIndices.size());
-        std::iota(remainderOrder.begin(), remainderOrder.end(), 0);
-        std::stable_sort(remainderOrder.begin(), remainderOrder.end(), [&](size_t lhs, size_t rhs) {
-            return clusterRemainders[lhs] > clusterRemainders[rhs];
-        });
-        for (size_t i = 0; allocatedSize < targetSubsampleSize; ++i, ++allocatedSize) {
-            ++clusterSampleSizes[remainderOrder[i]];
-        }
-
-        finalIndices.reserve(targetSubsampleSize);
-        for (size_t clusterIndex = 0; clusterIndex < selectedHierarchyIndices.size(); ++clusterIndex) {
-            auto& indices = selectedHierarchyIndices[clusterIndex];
-            const size_t sampleSize = clusterSampleSizes[clusterIndex];
-            // Partial Fisher-Yates selects without replacement in O(sampleSize).
-            for (size_t i = 0; i < sampleSize; ++i) {
-                std::uniform_int_distribution<size_t> pick(i, indices.size() - 1);
-                std::swap(indices[i], indices[pick(g)]);
-            }
-            finalIndices.insert(finalIndices.end(), indices.begin(), indices.begin() + sampleSize);
-        }
-        std::shuffle(finalIndices.begin(), finalIndices.end(), g);
-
-
-
-        auto finalIndicesSize = finalIndices.size();
-        qDebug() << "Subsampling process started please wait...";
-        qDebug() << finalIndicesSize << " indices will be generated by subsampling.";
-        std::map<QString, std::map<QString, std::pair<QColor, std::vector<int>>>> childrenClusterDatasets;
-        std::map<QString, PointDataStructChild> childrenPointDatasets;
-        std::map<QString, PointDataStructParent> parentPointDataset;
-        PointDataStructParent parentPointDataValues;
-        parentPointDataValues.numPoints = finalIndicesSize;
-        parentPointDataValues.numDimensions = mainPointsNumofDims;
-        parentPointDataValues.dimensionNames = mainPointsDimensions;
-        std::vector<float> parentPointVector(finalIndicesSize * mainPointsNumofDims); ////change to float for ci build __bfloat16 to float
-        qDebug() << "Parent point dataset created.";
-        for (int i = 0; i < finalIndicesSize; i++) {
-            for (int j = 0; j < mainPointsNumofDims; j++) {
-                float value = mainPointsData->getValueAt(finalIndices[i] * mainPointsNumofDims + j);
-                float bfloatValue = static_cast<float>(value); ////change to float for ci build __bfloat16 to float
-                parentPointVector[i * mainPointsNumofDims + j] = bfloatValue;
-            }
-        }
-        qDebug() << "Parent point dataset populated.";
-        parentPointDataValues.pointVector = parentPointVector;
-        parentPointDataset.insert(std::make_pair(mainPointsDatasetId, parentPointDataValues));
         auto children = mainPointsData->getChildren();
         qDebug() << "Number of children datasets: " << children.size();
         if (children.size() > 0)
         {
+            size_t childNumber = 0;
             for (auto child : children)
             {
-                qDebug() << "Processing child dataset: " << child->getGuiName();
+                const float span = 0.3f / children.size();
+                const float stage = 0.6f + span * childNumber++;
+                progress(stage, QString("Sampling %1").arg(child->getGuiName()));
                 QString idVal = child->getId();
                 if (child->getDataType() == ClusterType)
                 {
-                    std::map<QString, std::pair<QColor, std::vector<int>>> clusterMap;
+
                     auto clusterData = mv::data().getDataset<Clusters>(idVal);
                     if (!clusterData.isValid()) {
-                        qDebug() << "Cannot subsample: a child cluster dataset is no longer available.";
-                        _subsamplingPopupMessage->hide();
-                        _subsampleDataStart.setDisabled(false);
+                        reject("A child cluster dataset is no longer available.");
                         return;
                     }
-                    auto clusters = clusterData->getClusters();
-                    for (auto& cluster : clusters)
-                    {
-                        auto clusterIndices = cluster.getIndices();
-                        auto clusterColor = cluster.getColor();
-                        auto clusterName = cluster.getName();
-                        //map indices position that are present from finalIndices to the cluster indices
-                        std::vector<int> clusterIndicesSelected;
-                        for (int i = 0; i < finalIndicesSize; i++)
-                        {
-                            if (std::find(clusterIndices.begin(), clusterIndices.end(), finalIndices[i]) != clusterIndices.end())
-                            {
-                                clusterIndicesSelected.push_back(i);
-                            }
+                    auto& sampledClusters = childrenClusterDatasets[idVal];
+                    for (const auto& cluster : clusterData->getClusters()) {
+                        std::vector<uint32_t> positions;
+                        for (auto row : cluster.getIndices()) {
+                            if (row < sampledPosition.size() && sampledPosition[row] >= 0)
+                                positions.push_back(static_cast<uint32_t>(sampledPosition[row]));
                         }
-                        clusterMap.insert(std::make_pair(clusterName, std::make_pair(clusterColor, clusterIndicesSelected)));
-
-
+                        if (positions.empty())
+                            continue;
+                        if (!std::is_sorted(positions.begin(), positions.end()))
+                            std::sort(positions.begin(), positions.end());
+                        positions.erase(std::unique(positions.begin(), positions.end()), positions.end());
+                        Cluster sampled(cluster.getName(), cluster.getColor());
+                        sampled.setIndices(std::move(positions));
+                        if (subsampleInplace)
+                            sampled.setId(cluster.getId());
+                        sampledClusters.push_back(std::move(sampled));
                     }
-                    
-                    childrenClusterDatasets.insert(std::make_pair(idVal, clusterMap));
                 }
                 else if (child->getDataType() == PointType)
                 {
                     PointDataStructChild pointDataValues;
                     pointDataValues.numPoints = finalIndicesSize;
                     auto childData = mv::data().getDataset<Points>(idVal);
-                    if (!childData.isValid() || childData->getNumPoints() < mainPointsNumofPoints) {
-                        qDebug() << "Cannot subsample: a child points dataset is unavailable or has fewer points than its parent.";
-                        _subsamplingPopupMessage->hide();
-                        _subsampleDataStart.setDisabled(false);
+                    if (!childData.isValid() || childData->getNumPoints() < mainPointsNumofPoints ||
+                        !copyPoints(childData, pointDataValues, stage, span)) {
+                        reject("A child point dataset could not be copied. Check its storage and row alignment.");
                         return;
                     }
-                    auto childNumofDims = childData->getNumDimensions();
-                    pointDataValues.numDimensions = childNumofDims;
-                    pointDataValues.dimensionNames = childData->getDimensionNames();
-                    std::vector<float> pointVector(finalIndicesSize * childNumofDims);
-                    
-                    for (int i = 0; i < finalIndicesSize; i++)
-                    {
-                        for (int j = 0; j < childNumofDims; j++)
-                        {
-                            pointVector[i * childNumofDims + j] = childData->getValueAt(finalIndices[i] * childNumofDims + j);
-                        }
-                    }
-                    pointDataValues.pointVector = pointVector;
-                    childrenPointDatasets.insert(std::make_pair(idVal, pointDataValues));
+                    childrenPointDatasets.emplace(idVal, std::move(pointDataValues));
                 }
                 qDebug() << "Child dataset processed.";
             }
@@ -1240,6 +1194,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
         
         qDebug() << "Number of children cluster datasets: " << childrenClusterDatasets.size();
         qDebug() << "Number of children point datasets: " << childrenPointDatasets.size();
+        progress(0.9f, "Writing sampled datasets");
         if (subsampleInplace) {
             qDebug() << "Replacing points inplace.";
             qDebug() << "Replacing parent point dataset inplace.";
@@ -1249,7 +1204,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
             for (auto& childData : childrenPointDatasets)
             {
                 QString dataId = childData.first;
-                PointDataStructChild dataValues = childData.second;
+                auto& dataValues = childData.second;
                 populatePointDataChild(dataId, dataValues);
             }
             qDebug() << "Replacing children cluster datasets inplace.";
@@ -1257,7 +1212,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
             for (auto& childData : childrenClusterDatasets)
             {
                 QString dataId = childData.first;
-                std::map<QString, std::pair<QColor, std::vector<int>>> dataValues = childData.second;
+                const auto& dataValues = childData.second;
                 populateClusterData(dataId, dataValues);
             }
             qDebug() << "Inplace subsampling completed.";
@@ -1275,7 +1230,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
             for (auto& childData : childrenPointDatasets)
             {
                 QString dataId = childData.first;
-                PointDataStructChild dataValues = childData.second;
+                auto& dataValues = childData.second;
                 auto childDataset = mv::data().createDataset("Points", dataId + "_subsampled", parentDataset);
                 events().notifyDatasetAdded(childDataset);
                 QString childID = childDataset->getId();
@@ -1285,7 +1240,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
             for (auto& childData : childrenClusterDatasets)
             {
                 QString dataId = childData.first;
-                std::map<QString, std::pair<QColor, std::vector<int>>> dataValues = childData.second;
+                const auto& dataValues = childData.second;
                 auto childDataset = mv::data().createDataset("Clusters", dataId + "_subsampled", parentDataset);
                 events().notifyDatasetAdded(childDataset);
                 QString childID = childDataset->getId();
@@ -1296,11 +1251,8 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
 
         auto end = std::chrono::high_resolution_clock::now();
         std::chrono::duration<double> elapsed = end - start;
-        if (_subsamplingPopupMessage->isVisible())
-        {
-            _subsamplingPopupMessage->hide();
-            QApplication::processEvents();
-        }
+        _subsamplingTask.setProgress(1.f);
+        _subsamplingTask.setFinished();
         qDebug() << "Subsampling process: elapsed time:" << elapsed.count() << " seconds";
         _subsampleDataStart.setDisabled(false);
         };
@@ -1353,7 +1305,7 @@ void SettingsAction::populatePointDataParent(QString& datasetId, PointDataStruct
         pointDataset->setSelectionIndices({});
         if (pointDataValues.pointVector.size() > 0 && pointDataValues.numPoints > 0 && pointDataValues.numDimensions > 0) {
 
-            pointDataset->setData(pointDataValues.pointVector.data(), pointDataValues.numPoints, pointDataValues.numDimensions);
+            pointDataset->setData(std::move(pointDataValues.pointVector), pointDataValues.numDimensions);
             pointDataset->setDimensionNames(pointDataValues.dimensionNames);
             mv::events().notifyDatasetDataChanged(pointDataset);
         }
@@ -1369,7 +1321,7 @@ void SettingsAction::populatePointDataChild(QString& datasetId, PointDataStructC
         pointDataset->setSelectionIndices({});
         if (pointDataValues.pointVector.size() > 0 && pointDataValues.numPoints > 0 && pointDataValues.numDimensions > 0) {
 
-            pointDataset->setData(pointDataValues.pointVector.data(), pointDataValues.numPoints, pointDataValues.numDimensions);
+            pointDataset->setData(std::move(pointDataValues.pointVector), pointDataValues.numDimensions);
             pointDataset->setDimensionNames(pointDataValues.dimensionNames);
             mv::events().notifyDatasetDataChanged(pointDataset);
         }
@@ -1377,35 +1329,15 @@ void SettingsAction::populatePointDataChild(QString& datasetId, PointDataStructC
 }
 
 
-void SettingsAction::populateClusterData(QString& datasetId, std::map<QString, std::pair<QColor, std::vector<int>>>& clusterMap)
+void SettingsAction::populateClusterData(const QString& datasetId, const QVector<Cluster>& clusters)
 {
-
-    auto colorDataset = mv::data().getDataset<Clusters>(datasetId);
-    if (colorDataset.isValid())
-    {
-        colorDataset->getClusters() = QVector<Cluster>();
-        for (const auto& pair : clusterMap)
-        {
-            QString clusterName = pair.first;
-            std::pair<QColor, std::vector<int>> value = pair.second;
-            QColor clusterColor = value.first;
-            std::vector<std::uint32_t> clusterIndices(value.second.begin(), value.second.end());
-
-            if (clusterIndices.size() > 0)
-            {
-                Cluster clusterValue;
-                clusterValue.setName(clusterName);
-                clusterValue.setColor(clusterColor);
-                clusterValue.setIndices(clusterIndices);
-                colorDataset->addCluster(clusterValue);
-            }
-        }
-
-        mv::events().notifyDatasetDataChanged(colorDataset);
+    auto dataset = mv::data().getDataset<Clusters>(datasetId);
+    if (dataset.isValid()) {
+        dataset->setClusters(clusters);
+        mv::events().notifyDatasetDataChanged(dataset);
     }
-
-
 }
+
 void SettingsAction::updateButtonTriggeredForTreeCreation()
 {
 

@@ -105,6 +105,7 @@ void XSCClusterRankPlugin::init()
     subsamplingOptionsGroup->setIcon(mv::util::StyledIcon("cog"));
 
     subsamplingOptionsGroup->addAction(&_settingsAction.getSubsampleByLevel());
+    subsamplingOptionsGroup->addAction(&_settingsAction.getSubsampleSecondDataset());
     subsamplingOptionsGroup->addAction(&_settingsAction.getSubsamplePercentValue());
     subsamplingOptionsGroup->addAction(&_settingsAction.getSubsampleInplace());
     subsamplingOptionsGroup->addAction(&_settingsAction.getSubsampleDataStart());
