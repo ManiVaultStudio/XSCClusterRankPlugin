@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <numeric>
+#include <queue>
 #include <random>
 #include <utility>
 #include <vector>

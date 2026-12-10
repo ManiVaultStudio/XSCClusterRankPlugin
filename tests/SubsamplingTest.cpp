@@ -6,8 +6,8 @@
 int main()
 {
     std::mt19937 random(31);
-    // Enumerate all 3 x 3 incidence graphs with at least one cell per cluster.
-    // Compare every requested size to an independent exhaustive subset search.
+    // Enumerate 3 x 3 incidence graphs with at least one cell per cluster.
+    // Each observed pair has one row, so pairwise coverage needs the full sample.
     for (unsigned graph = 1; graph < 512; ++graph) {
         subsampling::Groups primary(3);
         std::vector<int> left, right;
@@ -71,4 +71,23 @@ int main()
     auto rows = subsampling::sample(groups, std::vector<int>(100), 1, 20, random, minimum);
     assert(minimum == 2 && rows.size() == 20);
     assert(std::count_if(rows.begin(), rows.end(), [](int row) { return row >= 90; }) == 2);
+
+    // Pairwise coverage is enforced within each primary cluster, and the fixed
+    // total is allocated proportionally after the one-per-pair lower bounds.
+    subsampling::Groups crossed(2);
+    std::vector<int> secondary(30);
+    for (int row = 0; row < 30; ++row) {
+        crossed[row >= 10].push_back(row);
+        secondary[row] = row < 8 || (row >= 10 && row < 13) ? 0 : 1;
+    }
+    auto crossedRows = subsampling::sample(crossed, secondary, 2, 12, random, minimum);
+    assert(minimum == 4 && crossedRows.size() == 12);
+    size_t pairCounts[2][2]{};
+    for (const int row : crossedRows)
+        ++pairCounts[row >= 10][secondary[row]];
+    assert(pairCounts[0][0] == 3 && pairCounts[0][1] == 1);
+    assert(pairCounts[1][0] == 1 && pairCounts[1][1] == 7);
+
+    crossedRows = subsampling::sample(crossed, secondary, 2, 3, random, minimum);
+    assert(minimum == 4 && crossedRows.empty());
 }
