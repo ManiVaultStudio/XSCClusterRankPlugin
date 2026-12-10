@@ -54,7 +54,7 @@ private:
     void publishSelection(const std::vector<QString>& selectedIDs, const QString& topHselectedIDs);
     void publishClusterOrder(const QString& selectedIDs);
     void publishRightClickCluster(const QString& selectedIDs);
-    QJsonObject createJsonTree(std::map<QString, int> speciesSelectedIndicesCounter);
+    QJsonObject createJsonTree(const std::map<QString, int>& speciesSelectedIndicesCounter);
 
     /**
      * Called when this plugin has published a selection (a box of the chart was clicked).

@@ -132,9 +132,9 @@ public: // Action getters
      
 
     //DecimalAction& getTreeSimilarity() { return _treeSimilarity; }
-    double* condensedDistanceMatrix(std::vector<float>& items);
+    std::vector<double> condensedDistanceMatrix(const std::vector<float>& items);
     std::string mergeToNewick(int* merge, int numOfLeaves);
-    QString createJsonTreeFromNewick(QString tree, std::vector<QString> leafNames);
+    QString createJsonTreeFromNewick(const QString& tree, const std::vector<QString>& leafNames);
     void populatePointDataParent(QString& datasetId, PointDataStructParent& pointDataValues);
     void populatePointDataChild(QString& datasetId, PointDataStructChild& pointDataValues);
     void populateClusterData(QString& datasetId, std::map<QString, std::pair<QColor, std::vector<int>>>& clusterMap);

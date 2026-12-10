@@ -29,6 +29,7 @@
 #include <QString>
 #include <cmath>
 #include <algorithm>
+#include <limits>
 #include <cstdint>
 #include <map>
 #include <sstream>
@@ -346,7 +347,7 @@ void XSCClusterRankPlugin::init()
             auto options = _settingsAction.getTopHierarchyRelativeClusterCountInclusion().getSelectedOptions();
 
 
-            int relativeCellcount = 0;
+            double relativeCellcount = 0.0;
             if (clusterDataset.isValid() && pointsDataset.isValid() && hierarchyTopClusterDataset.isValid() && _currentDataSet.isValid())
             {
                 if (hierarchyTopClusterDataset->getParent() == _currentDataSet)
@@ -358,8 +359,7 @@ void XSCClusterRankPlugin::init()
                         auto clusterName = cluster.getName();
                         if (options.contains(clusterName))
                         {
-                            int clusterIndices = cluster.getIndices().size();
-                            relativeCellcount = relativeCellcount + clusterIndices;
+                            relativeCellcount += static_cast<double>(cluster.getIndices().size());
                         }
 
                     }
@@ -867,63 +867,41 @@ void XSCClusterRankPlugin::convertDataAndUpdateChart()
 
 }
 
-QJsonObject XSCClusterRankPlugin::createJsonTree(std::map<QString, int> speciesSelectedIndicesCounter)
+QJsonObject XSCClusterRankPlugin::createJsonTree(const std::map<QString, int>& speciesSelectedIndicesCounter)
 {
-    QJsonObject valueStringReference;
+    if (speciesSelectedIndicesCounter.empty() || speciesSelectedIndicesCounter.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return {};
 
-    {
-
-        std::vector<float> numbers;
-        std::vector<QString> leafnames;
-
-        const std::unordered_map<std::string, int> clusteringTypeMap = {
-    { "Complete", HCLUST_METHOD_COMPLETE },
-    { "Average", HCLUST_METHOD_AVERAGE },
-    { "Median", HCLUST_METHOD_MEDIAN }
-        };
-        std::string clusteringTypecurrentText = "Single";  //"Single","Complete", "Average","Median"
-        int opt_method = clusteringTypeMap.count(clusteringTypecurrentText) ? clusteringTypeMap.at(clusteringTypecurrentText) : HCLUST_METHOD_SINGLE;
-
-        auto numOfLeaves = speciesSelectedIndicesCounter.size();
-        double* distmat = new double[(numOfLeaves * (numOfLeaves - 1)) / 2];
-
-        //iterate std::map<QString, int> speciesSelectedIndicesCounter and populate numbers
-        for (auto& [key, value] : speciesSelectedIndicesCounter)
-        {
-            numbers.push_back(value);
-            leafnames.push_back(key);
-        }
-
-
-
-
-
-        distmat = _settingsAction.condensedDistanceMatrix(numbers);
-
-        int* merge = new int[2 * (numOfLeaves - 1)];
-        double* height = new double[numOfLeaves - 1];
-        hclust_fast(numOfLeaves, distmat, opt_method, merge, height);
-
-
-
-
-        std::string newick = _settingsAction.mergeToNewick(merge, numOfLeaves);
-        int totalChars = newick.length();
-        //append a ";" to the end of the newick string
-        //qDebug()<<"Newick format: " << QString::fromStdString(newick);
-        newick += ';';
-        //std::cout << "Newick format: " << newick << std::endl;
-        QString formattedtree = _settingsAction.createJsonTreeFromNewick(QString::fromStdString(newick), leafnames);
-        valueStringReference = QJsonDocument::fromJson(formattedtree.toUtf8()).object();
-        delete[] distmat;
-        delete[] merge;
-        delete[] height;
+    std::vector<float> values;
+    std::vector<QString> leafNames;
+    values.reserve(speciesSelectedIndicesCounter.size());
+    leafNames.reserve(speciesSelectedIndicesCounter.size());
+    for (const auto& [name, count] : speciesSelectedIndicesCounter) {
+        values.push_back(static_cast<float>(count));
+        leafNames.push_back(name);
     }
 
+    if (leafNames.size() == 1) {
+        return QJsonObject{
+            { "color", "#000000" },
+            { "hastrait", true },
+            { "iscollapsed", false },
+            { "branchLength", 1.0 },
+            { "mean", 0.0 },
+            { "name", leafNames.front() }
+        };
+    }
 
-    return valueStringReference;
+    const auto numLeaves = static_cast<int>(leafNames.size());
+    auto distances = _settingsAction.condensedDistanceMatrix(values);
+    std::vector<int> merge(static_cast<std::size_t>(2) * (numLeaves - 1));
+    std::vector<double> height(static_cast<std::size_t>(numLeaves - 1));
+    hclust_fast(numLeaves, distances.data(), HCLUST_METHOD_SINGLE, merge.data(), height.data());
+
+    const auto newick = _settingsAction.mergeToNewick(merge.data(), numLeaves);
+    const auto formattedTree = _settingsAction.createJsonTreeFromNewick(QString::fromStdString(newick), leafNames);
+    return QJsonDocument::fromJson(formattedTree.toUtf8()).object();
 }
-
 void XSCClusterRankPlugin::publishClusterOrder(const QString& orderedClusters)
 {
     _settingsAction.getClusterOrder().setString(orderedClusters);

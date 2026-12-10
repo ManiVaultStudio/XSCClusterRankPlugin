@@ -5,6 +5,8 @@ cmake_minimum_required(VERSION 3.22)
 # -----------------------------------------------------------------------------
 PROJECT("XSCClusterRankPlugin")
 
+set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+
 # -----------------------------------------------------------------------------
 # CMake Options
 # -----------------------------------------------------------------------------
@@ -41,6 +43,7 @@ set(PLUGIN_SOURCES
     src/ChartWidget.h
     src/ChartWidget.cpp
 	src/SettingsAction.h
+    src/SelectedRows.h
     src/SettingsAction.cpp
     src/XSCClusterRankPlugin.json
 )
@@ -87,6 +90,9 @@ source_group( LibFiles FILES ${LIBS})
 # -----------------------------------------------------------------------------
 # Create dynamic library for the plugin
 add_library(${PROJECT_NAME} SHARED ${PLUGIN_SOURCES} ${AUX} ${WEB} ${RESOURCE_FILES} ${LIBS})
+if(TARGET XSCTreeData)
+    add_dependencies(${PROJECT_NAME} XSCTreeData)
+endif()
 
 if(NOT TARGET QtTooltipKit::Tooltips)
     if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../qt-tooltip-kit/CMakeLists.txt")
@@ -116,7 +122,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE "${MV_CSCTD_INSTALL_DIR}/$<CO
 # Target properties
 # -----------------------------------------------------------------------------
 # Request C++17
-target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_17)
+target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
 
 
 # -----------------------------------------------------------------------------
@@ -167,3 +173,10 @@ if(MSVC)
     set_property(TARGET ${PROJECT_NAME} PROPERTY VS_DEBUGGER_WORKING_DIRECTORY $<IF:$<CONFIG:DEBUG>,${ManiVault_INSTALL_DIR}/debug,${ManiVault_INSTALL_DIR}/release>)
     set_property(TARGET ${PROJECT_NAME} PROPERTY VS_DEBUGGER_COMMAND $<IF:$<CONFIG:DEBUG>,${ManiVault_INSTALL_DIR}/debug/ManiVault\ Studio.exe,${ManiVault_INSTALL_DIR}/release/ManiVault\ Studio.exe>)
 endif()
+
+if(MV_BUILD_TESTING)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
+set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER "AnalysisPlugins")
