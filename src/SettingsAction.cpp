@@ -1081,13 +1081,25 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
                 .arg(target).arg(mainPointsNumofPoints).arg(minimum));
             return;
         }
-        std::vector<int> sampledPosition(mainPointsNumofPoints, -1);
-        for (int row : finalIndices)
-            sampledPosition[row] = 0;
-        finalIndices.clear();
+        if (finalIndices.size() != target) {
+            reject("The subsampling algorithm returned an unexpected number of rows.");
+            return;
+        }
+        std::vector<bool> selectedRows(mainPointsNumofPoints, false);
+        for (const int row : finalIndices) {
+            if (row < 0 || static_cast<size_t>(row) >= selectedRows.size() || selectedRows[row]) {
+                reject("The subsampling algorithm returned an invalid or repeated source row.");
+                return;
+            }
+            selectedRows[row] = true;
+        }
         // Preserve source order for sequential matrix reads and sorted cluster indices.
-        for (size_t row = 0; row < sampledPosition.size(); ++row) {
-            if (sampledPosition[row] == 0) {
+        // Keep the selected-row mask separate from output positions: position zero is
+        // a valid output index and must never double as an unselected sentinel.
+        std::vector<int> sampledPosition(mainPointsNumofPoints, -1);
+        finalIndices.clear();
+        for (size_t row = 0; row < selectedRows.size(); ++row) {
+            if (selectedRows[row]) {
                 sampledPosition[row] = static_cast<int>(finalIndices.size());
                 finalIndices.push_back(static_cast<int>(row));
             }
@@ -1114,6 +1126,8 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
                 bool valid = source->template constVisitFromBeginToEnd<bool>([&](auto begin, auto end) {
                     const size_t rawRows = static_cast<size_t>(end - begin) / dims;
                     for (size_t j = i; j < stop; ++j) {
+                        if (!full && finalIndices[j] >= source->indices.size())
+                            return false;
                         const size_t row = full ? finalIndices[j] : source->indices[finalIndices[j]];
                         if (row >= rawRows)
                             return false;
