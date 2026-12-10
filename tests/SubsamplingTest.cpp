@@ -22,7 +22,9 @@ int main()
             std::set<int>(right.begin(), right.end()).size() < 3)
             continue;
         const size_t n = left.size();
-        size_t expectedMinimum = n;
+        // Every observed (primary, secondary) pair has exactly one row here, so
+        // covering all non-empty pairs requires the complete sample.
+        const size_t expectedMinimum = n;
         std::vector<std::set<std::vector<size_t>>> feasible(n + 1);
         for (unsigned mask = 1; mask < (1u << n); ++mask) {
             std::vector<size_t> counts(3);
@@ -36,7 +38,6 @@ int main()
                 }
             }
             if (covered == 7 && *std::min_element(counts.begin(), counts.end()) > 0) {
-                expectedMinimum = std::min(total, expectedMinimum);
                 feasible[total].insert(counts);
             }
         }

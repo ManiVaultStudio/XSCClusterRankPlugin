@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <numeric>
-#include <queue>
 #include <random>
 #include <utility>
 #include <vector>
@@ -12,7 +11,7 @@ namespace subsampling {
 
 using Groups = std::vector<std::vector<int>>;
 
-// Start at the lower bounds, then give each seat to the cluster furthest below
+// Start at the lower bounds, then give each seat to the stratum furthest below
 // its exact proportional share. With inactive bounds this is largest remainder.
 inline std::vector<size_t> allocate(const Groups& groups, size_t population, size_t target,
                                     std::vector<size_t> counts)
@@ -44,95 +43,45 @@ inline std::vector<int> sample(Groups groups, const std::vector<int>& secondLabe
                                size_t secondCount, size_t target, std::mt19937& random,
                                size_t& minimum)
 {
-    // Match each secondary cluster to a representative row in a primary cluster.
-    // Alternate between unused and assigned edges to free a slot when necessary.
-    Groups candidates(secondCount), assigned(groups.size());
-    std::vector<int> primary(secondLabel.size()), representative(secondCount, -1), lastGroup(secondCount, -1);
-    for (size_t i = 0; i < groups.size(); ++i) {
-        std::shuffle(groups[i].begin(), groups[i].end(), random);
-        for (int row : groups[i]) {
-            primary[row] = static_cast<int>(i);
-            const auto label = secondLabel[row];
-            if (lastGroup[label] != static_cast<int>(i)) {
-                // One random row per cluster pair suffices for matching.
-                candidates[label].push_back(row);
-                lastGroup[label] = static_cast<int>(i);
-            }
+    minimum = 0;
+    if (groups.empty() || secondLabel.empty() || secondCount == 0 || target > secondLabel.size())
+        return {};
+
+    // Treat each observed (primary cluster, secondary cluster) pair as a stratum.
+    // Empty pairs cannot be sampled and are omitted; every non-empty pair gets a
+    // one-row lower bound before the remaining quota is allocated proportionally.
+    Groups strata;
+    std::vector<bool> seen(secondLabel.size(), false);
+    for (const auto& primaryRows : groups) {
+        Groups bySecondary(secondCount);
+        for (const int row : primaryRows) {
+            if (row < 0 || static_cast<size_t>(row) >= secondLabel.size() || seen[row])
+                return {};
+            seen[row] = true;
+            const int label = secondLabel[row];
+            if (label < 0 || static_cast<size_t>(label) >= secondCount)
+                return {};
+            bySecondary[label].push_back(row);
         }
+        for (auto& rows : bySecondary)
+            if (!rows.empty())
+                strata.push_back(std::move(rows));
     }
-    for (auto& rows : candidates)
-        std::shuffle(rows.begin(), rows.end(), random);
+    if (std::find(seen.begin(), seen.end(), false) != seen.end())
+        return {};
 
-    auto match = [&](const std::vector<size_t>& capacity) {
-        std::vector<int> reached(groups.size(), -1), via(groups.size());
-        for (int root = 0; root < static_cast<int>(secondCount); ++root) {
-            if (representative[root] >= 0)
-                continue;
-            std::vector<int> queue{root};
-            for (size_t k = 0; k < queue.size() && representative[root] < 0; ++k) {
-                for (int row : candidates[queue[k]]) {
-                    int group = primary[row];
-                    if (reached[group] == root)
-                        continue;
-                    reached[group] = root;
-                    via[group] = row;
-                    if (assigned[group].size() == capacity[group]) {
-                        queue.insert(queue.end(), assigned[group].begin(), assigned[group].end());
-                        continue;
-                    }
-                    // Reverse the alternating path, moving one representative per step.
-                    for (;;) {
-                        const int nextRow = via[group];
-                        const int cluster = secondLabel[nextRow];
-                        const int oldRow = representative[cluster];
-                        assigned[group].push_back(cluster);
-                        representative[cluster] = nextRow;
-                        if (oldRow < 0)
-                            break;
-                        group = primary[oldRow];
-                        auto& owners = assigned[group];
-                        owners.erase(std::find(owners.begin(), owners.end(), cluster));
-                    }
-                    break;
-                }
-            }
-        }
-    };
-
-    std::vector<size_t> lower(groups.size(), 1);
-    match(lower);
-    // Minimum bipartite edge cover = number of vertices minus maximum matching.
-    minimum = groups.size() + std::count(representative.begin(), representative.end(), -1);
+    minimum = strata.size();
     if (target < minimum)
         return {};
-    auto quota = allocate(groups, secondLabel.size(), target, lower);
-    match(quota);
-    for (size_t i = 0; i < secondCount; ++i) {
-        if (representative[i] < 0) {
-            const int row = candidates[i].front();
-            representative[i] = row;
-            assigned[primary[row]].push_back(static_cast<int>(i));
-        }
-    }
-    for (size_t i = 0; i < groups.size(); ++i)
-        lower[i] = std::max(size_t{1}, assigned[i].size());
-    if (!std::equal(lower.begin(), lower.end(), quota.begin(), std::less_equal<size_t>{}))
-        quota = allocate(groups, secondLabel.size(), target, lower);
 
-    std::vector<int> result = representative;
-    std::vector<bool> used(secondLabel.size(), false);
-    for (int row : result)
-        used[row] = true;
-    for (size_t i = 0; i < groups.size(); ++i) {
-        size_t remaining = quota[i] - assigned[i].size();
-        for (int row : groups[i]) {
-            if (remaining == 0)
-                break;
-            if (!used[row]) {
-                result.push_back(row);
-                --remaining;
-            }
-        }
+    const auto quota = allocate(strata, secondLabel.size(), target,
+                                std::vector<size_t>(strata.size(), 1));
+    std::vector<int> result;
+    result.reserve(target);
+    for (size_t i = 0; i < strata.size(); ++i) {
+        auto& rows = strata[i];
+        std::shuffle(rows.begin(), rows.end(), random);
+        result.insert(result.end(), rows.begin(), rows.begin() + quota[i]);
     }
     std::shuffle(result.begin(), result.end(), random);
     return result;

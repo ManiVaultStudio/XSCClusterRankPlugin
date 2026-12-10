@@ -1077,8 +1077,11 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
         size_t minimum = 0;
         auto finalIndices = subsampling::sample(std::move(groups), labels, secondCount, target, random, minimum);
         if (target < minimum) {
-            reject(QString("The selected percentage keeps %1 of %2 rows. Covering every selected cluster requires at least %3 rows.")
-                .arg(target).arg(mainPointsNumofPoints).arg(minimum));
+            const auto coverage = secondary.isValid()
+                ? QStringLiteral("every non-empty primary/optional-cluster combination")
+                : QStringLiteral("every primary cluster");
+            reject(QString("The selected percentage keeps %1 of %2 rows. Covering %3 requires at least %4 rows.")
+                .arg(target).arg(mainPointsNumofPoints).arg(coverage).arg(minimum));
             return;
         }
         if (finalIndices.size() != target) {
