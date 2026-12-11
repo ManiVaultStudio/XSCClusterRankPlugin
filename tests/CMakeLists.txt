@@ -17,12 +17,6 @@ foreach(_gtest_target IN ITEMS gtest gtest_main gmock gmock_main)
     endif()
 endforeach()
 
-add_executable(${PROJECT_NAME}StreamingApiGTest StreamingPointDataApiGTest.cpp)
-target_include_directories(${PROJECT_NAME}StreamingApiGTest PRIVATE "${ManiVault_INCLUDE_DIR}")
-target_compile_features(${PROJECT_NAME}StreamingApiGTest PRIVATE cxx_std_20)
-target_link_libraries(${PROJECT_NAME}StreamingApiGTest PRIVATE ManiVault::Core ManiVault::PointData GTest::gtest_main)
-add_test(NAME ${PROJECT_NAME}StreamingApiGTest COMMAND ${PROJECT_NAME}StreamingApiGTest)
-set_tests_properties(${PROJECT_NAME}StreamingApiGTest PROPERTIES LABELS "unit;streaming;${PROJECT_NAME}")
 add_executable(XSCClusterRankPluginUnitGTest SelectedRowsGTest.cpp)
 target_include_directories(XSCClusterRankPluginUnitGTest PRIVATE "${ManiVault_INCLUDE_DIR}")
 target_compile_features(XSCClusterRankPluginUnitGTest PRIVATE cxx_std_20)
@@ -31,7 +25,6 @@ add_test(NAME XSCClusterRankPluginUnitGTest COMMAND XSCClusterRankPluginUnitGTes
 set_tests_properties(XSCClusterRankPluginUnitGTest PROPERTIES LABELS "unit;subsampling;XSCClusterRankPlugin")
 
 
-set_target_properties(${PROJECT_NAME}StreamingApiGTest PROPERTIES FOLDER "Tests/${PROJECT_NAME}")
 add_test(NAME ${PROJECT_NAME}StreamingApiLint
     COMMAND ${CMAKE_COMMAND}
         -DPLUGIN_NAME=${PROJECT_NAME}

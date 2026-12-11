@@ -15,7 +15,7 @@
 #include "Set.h"
 #include <AnalysisPlugin.h>
 #include <memory>
-#include <algorithm>    
+#include <algorithm>
 #include <QDebug>
 #include <QLabel>
 #include <QComboBox>
@@ -129,7 +129,7 @@ public: // Action getters
     TriggerAction& getClearRightClickedCluster() { return _clearRightClickedCluster; }
     StringAction& getTopSelectedHierarchyStatus() { return _topSelectedHierarchyStatus; }
 
-     
+
 
     //DecimalAction& getTreeSimilarity() { return _treeSimilarity; }
     std::vector<double> condensedDistanceMatrix(const std::vector<float>& items);
@@ -169,7 +169,6 @@ protected:
     //TriggerAction          _updateButtonForGeneFiltering;
     DatasetPickerAction    _speciesNamesDataset;
     DatasetPickerAction    _filterEditTreeDataset;
-    //std::map<QString, std::map<QString, float>> _clusterNameToGeneNameToExpressionValue;
     //IntegralAction          _topNGenesFilter;
     OptionSelectionAction         _optionSelectionAction;
     DatasetPickerAction    _referenceTreeDataset;

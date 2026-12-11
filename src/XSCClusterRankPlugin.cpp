@@ -106,7 +106,7 @@ void XSCClusterRankPlugin::init()
     auto layout = new QVBoxLayout();
     layout->setContentsMargins(0, 0, 0, 0);
 
-    // Create chart widget and set html contents of webpage 
+    // Create chart widget and set html contents of webpage
     _chartWidget = new ChartWidget(this);
     _chartWidget->setPage(":XSCClusterRank_chart/icicle_chart.html", "qrc:/XSCClusterRank_chart/");
 
@@ -142,7 +142,6 @@ void XSCClusterRankPlugin::init()
     subsamplingOptionsGroup->addAction(&_settingsAction.getSubsampleInplace());
     subsamplingOptionsGroup->addAction(&_settingsAction.getSubsampleDataStart());
 
-    //auto mainOptionsGroup = new HorizontalGroupAction(this, "Trigger");
     auto mainOptionsGroup = new VerticalGroupAction(this, "Linking Options");
     mainOptionsGroup->setIcon(mv::util::StyledIcon("link"));
 
@@ -176,9 +175,6 @@ void XSCClusterRankPlugin::init()
     mainOptionsGroup->addAction(&_settingsAction.getTopSelectedHierarchyStatus());
     mainOptionsGroup->addAction(&_settingsAction.getRemoveTableSelection());
 
-    //mainOptionsLayout->addWidget(subsamplingOptionsGroup->createCollapsedWidget(&getWidget()), 3);
-    //mainOptionsLayout->addWidget(mainOptionsGroup->createCollapsedWidget(&getWidget()), 2);
-    //mainOptionsLayout->addWidget(extraOptionsGroup->createCollapsedWidget(&getWidget()), 1);
 
     mainLayout->addLayout(mainOptionsLayout);
     mainLayout->addWidget(_chartWidget, 1);
@@ -213,7 +209,6 @@ void XSCClusterRankPlugin::init()
         {
 
             emit _chartWidget->getCommunicationObject().qt_js_removeRightClickIcon("Remove");
-            //_settingsAction.getRightClickedCluster().setString("");
         };
     connect(&_settingsAction.getClearRightClickedCluster(), &TriggerAction::triggered, this, clearRightClickClusterUpdate);
 
@@ -231,7 +226,6 @@ void XSCClusterRankPlugin::init()
 
     const auto clusterSelectionFromPopulationPyramidDatasetChange = [this]() -> void
         {
-            //qDebug() << "Item selected in Population Pyramid";
             // _pauseSelectionEvent only covers events that are delivered while publishSelection() is running. The core can deliver
             // the selection events of that click afterwards; they are the echo of our own click and must not remove the
             // outline of the box that was just clicked (it is removed when the gene detect update has finished and the
@@ -308,28 +302,11 @@ void XSCClusterRankPlugin::init()
     connect(&_settingsAction.getHierarchyBottomClusterDataset(), &DatasetPickerAction::currentIndexChanged, this, hierarchyBottomClusterDatasetUpdate);
 
     const auto getTopHierarchyRelativeClusterCountInclusionUpdate = [this]() -> void {
-        //auto hierarchyTopClusterDataset = _settingsAction.getHierarchyTopClusterDataset().getCurrentDataset();
-        //auto options = _settingsAction.getTopHierarchyRelativeClusterCountInclusion().getSelectedOptions();
-        //if (hierarchyTopClusterDataset.isValid() && _currentDataSet.isValid())
-        //{
-        //    if (hierarchyTopClusterDataset->getParent() == _currentDataSet)
-        //    {
-        //        auto TopClusterFull = mv::data().getDataset<Clusters>(hierarchyTopClusterDataset.getDatasetId());
-        //        for (auto cluster : TopClusterFull->getClusters())
-        //        {
 
-        //            auto clusterName = cluster.getName();
-        //            if (options.contains(clusterName))
-        //            {
         //                int clusterIndices = cluster.getIndices().size();
-        //                _relativeCellcount = _relativeCellcount + clusterIndices;
-        //            }
 
-        //        }
 
-        //    }
 
-        //}
         };
     connect(&_settingsAction.getTopHierarchyRelativeClusterCountInclusion(), &OptionsAction::selectedOptionsChanged, this, getTopHierarchyRelativeClusterCountInclusionUpdate);
     //connect(&mv::projects(), &AbstractProjectManager::projectOpened, this, hierarchyStrokeforSelected);
@@ -338,7 +315,6 @@ void XSCClusterRankPlugin::init()
 
             auto clusterDataset = _settingsAction.getHierarchyBottomClusterDataset().getCurrentDataset();
             auto pointsDataset = _settingsAction.getMainPointsDataset().getCurrentDataset();
-            //auto speciesDataset= _settingsAction.getSpeciesNamesDataset().getCurrentDataset();
             std::vector<std::uint32_t> selectedIndices = pointsDataset->getSelectionIndices();
 
             auto hierarchyTopClusterDataset = _settingsAction.getHierarchyTopClusterDataset().getCurrentDataset();
@@ -385,7 +361,6 @@ void XSCClusterRankPlugin::init()
 
                 if (speciesSelectedIndicesCounter.size() > 0)
                 {
-                    // qDebug() << "XSCClusterRankPlugin::publishSelection: Send selection to core";
                     QJsonObject valueStringReference = createJsonTree(speciesSelectedIndicesCounter);
                     //print speciesSelectedIndicesCounter
                     /*
@@ -485,7 +460,6 @@ void XSCClusterRankPlugin::loadData(const mv::Datasets& datasets)
     if (datasets.isEmpty())
         return;
 
-    //qDebug() << "XSCClusterRankPlugin::loadData: Load data set from ManiVault core";
 
 
     _currentDataSet = datasets.first();
@@ -525,8 +499,6 @@ void XSCClusterRankPlugin::hierarchyStrokeforSelected()
                     const auto& clusterIndices = cluster.getIndices();
 
                     // Debug: Print selectedIndices and clusterIndices
-                   // qDebug() << "Selected Indices: " << selectedIndices;
-                    //qDebug() << "Cluster Indices for " << clusterName << ": " << clusterIndices;
 
                     // Check if all indices of clusterIndices are present in selectedIndices
                     int selectedCount = 0;
@@ -546,8 +518,6 @@ void XSCClusterRankPlugin::hierarchyStrokeforSelected()
                         partialClusterNames.append(clusterName);
                     }
                 }
-                //qDebug() << "Full Cluster Names: " << fullClusterNames;
-                //qDebug() << "Partial Cluster Names: " << partialClusterNames;
                 QString fullList = "";
                 QString partialList = "";
                 if (fullClusterNames.size() > 0)
@@ -581,7 +551,6 @@ void XSCClusterRankPlugin::hierarchyStrokeforSelected()
             }
             else
             {
-                //qDebug() << "No indices present";
             }
         }
 
@@ -720,7 +689,6 @@ void XSCClusterRankPlugin::computeHierarchy()
     }
     else
     {
-        //qDebug() << "XSCClusterRankPlugin::computeHierarchy: Not all datasets are valid";
     }
 
 }
@@ -735,31 +703,23 @@ void XSCClusterRankPlugin::convertDataAndUpdateChart()
     //    createNode("Non-Neuronal", "#7fffff", {
     //        createNode("Micro-PVM", "#94af97", {
     //            createLeaf("Microglia/PVM", "#94af97", 20566)
-    //        }),
     //        createNode("VLMC", "#697255", {
     //            createLeaf("No Agreement", "#C0C0C0", 133072),
     //            createLeaf("VLMC", "#697255", 7968),
     //            createLeaf("Unknown", "#C0C0C0", 50)
-    //        }),
     //        createNode("Endo", "#8d6c62", {
     //            createLeaf("Endo", "#8d6c62", 9123)
-    //        }),
     //        createNode("Oligo", "#53776c", {
     //            createLeaf("Oligo_1", "#88a19a", 63386),
     //            createLeaf("Oligo_2", "#3a544c", 90484)
-    //        }),
     //        createNode("Astro", "#665c47", {
     //            createLeaf("Astro_1", "#958f80", 5583),
     //            createLeaf("Astro_2", "#484132", 60795)
-    //        }),
     //        createNode("OPC", "#374a45", {
     //            createLeaf("OPC", "#374a45", 28445)
-    //        }),
-    //    }),
     //    createNode("GABAergic", "#ff7f7f", {
     //        createNode("Sst Chodl", "#b1b10c", {
     //            createLeaf("Sst Chodl", "#b1b10c", 5133)
-    //        }),
     //        createNode("Sst", "#ff9900", {
     //            createLeaf("Sst_1", "#ffb84f", 11487),
     //            createLeaf("Sst_2", "#ffb342", 12334),
@@ -768,78 +728,52 @@ void XSCClusterRankPlugin::convertDataAndUpdateChart()
     //            createLeaf("Sst_5", "#ffac30", 6547),
     //            createLeaf("Sst_6", "#ffa92a", 9323),
     //            createLeaf("Sst_7", "#ffa724", 1607)
-    //        }),
     //        createNode("Pvalb", "#d93137", {
     //            createLeaf("Pvalb_1", "#e47175", 143140),
     //            createLeaf("Pvalb_2", "#e2686c", 10764)
-    //        }),
     //        createNode("Chandelier", "#f641a8", {
     //            createLeaf("Chandelier", "#f641a8", 16199)
-    //        }),
     //        createNode("Vip", "#a45fbf", {
     //            createLeaf("Vip_1", "#c091d3", 15946),
     //            createLeaf("Vip_2", "#bd8cd1", 42074),
     //            createLeaf("Vip_3", "#ba87cf", 26303),
     //            createLeaf("Vip_4", "#b883cd", 10681)
 
-    //        }),
     //        createNode("Sncg", "#df70ff", {
     //            createLeaf("Sncg_1", "#e99cff", 7342),
     //            createLeaf("Sncg_2", "#e691ff", 4291),
     //            createLeaf("Sncg_3", "#e386ff", 4459),
     //            createLeaf("Sncg_4", "#e17bff", 13487),
-    //        }),
     //        createNode("Lamp5", "#da808c", {
     //            createLeaf("Lamp5_1", "#e5a7b0", 4557),
     //            createLeaf("Lamp5_2", "#e097a1", 40821),
     //            createLeaf("Lamp5_3", "#dc8793", 22716),
     //            createLeaf("Lamp5_4", "#cd7883", 6217),
     //            createLeaf("Lamp5_5", "#b36972", 16354)
-    //        })
-    //    }),
     //    createNode("Glutamatergic", "#bfff7f", {
     //        createNode("L6 IT", "#a19922", {
     //            createLeaf("L6 IT_1", "#beb867", 24546),
     //            createLeaf("L6 IT_2", "#716c18", 136534),
     //            createLeaf("L6 IT_3", "#ffd700", 17004)
-    //        }),
     //        createNode("L2/3 IT", "#b1ec30", {
     //            createLeaf("L2/3 IT", "#b1ec30", 486221)
-    //        }),
     //        createNode("L5 ET", "#0d5b78", {
     //            createLeaf("L5 ET_1", "#588ea2", 52299),
     //            createLeaf("L5 ET_2", "#0d5b78", 313)
 
-    //        }),
     //        createNode("L5 IT", "#50b2ad", {
     //            createLeaf("L5 IT_1", "#86cac6", 316754),
     //            createLeaf("L5 IT_2", "#67bcb7", 191918),
     //            createLeaf("L5 IT_3", "#beb867", 18024)
-    //        }),
     //        createNode("L6b", "#7044aa", {
     //            createLeaf("L6b", "#7044aa", 61326)
-    //        }),
     //        createNode("L6 CT", "#2d8cb8", {
     //            createLeaf("L6 CT_1", "#6eb0ce", 77283),
     //            createLeaf("L6 CT_2", "#4d9ec3", 119532)
-    //        }),
     //        createNode("L6 IT Car3", "#5100ff", {
     //            createLeaf("MC", "#5100ff", 7074)
-    //        }),
     //        createNode("L5/6 NP", "#3e9e64", {
     //            createLeaf("L5/6 NP", "#3e9e64", 47918)
-    //        })
-    //    })
-    //})
-    //};
-    //if (dataForChart1 == _dataForChart)
-    //{
-    //    qDebug() << "Data is the same";
-    //}
-    //else
-    //{
-    //    qDebug() << "Data is different";
-    //}
     if (!_dataForChart.isEmpty())
     {
         QJsonDocument doc = QJsonDocument::fromVariant(QVariant::fromValue(_dataForChart));
@@ -905,7 +839,6 @@ QJsonObject XSCClusterRankPlugin::createJsonTree(const std::map<QString, int>& s
 void XSCClusterRankPlugin::publishClusterOrder(const QString& orderedClusters)
 {
     _settingsAction.getClusterOrder().setString(orderedClusters);
-    //qDebug() << "XSCClusterRankPlugin::publishClusterOrder: Send cluster order to core"<< orderedClusters;
 }
 
 void XSCClusterRankPlugin::publishRightClickCluster(const QString& orderedClusters)
@@ -950,7 +883,6 @@ void XSCClusterRankPlugin::publishSelection(const std::vector<QString>& selected
 {
     auto clusterDataset = _settingsAction.getHierarchyBottomClusterDataset().getCurrentDataset();
     auto pointsDataset = _settingsAction.getMainPointsDataset().getCurrentDataset();
-    //auto speciesDataset= _settingsAction.getSpeciesNamesDataset().getCurrentDataset();
     std::vector<std::uint32_t> selectedIndices;
 
     if (clusterDataset.isValid() && pointsDataset.isValid())
@@ -980,7 +912,6 @@ void XSCClusterRankPlugin::publishSelection(const std::vector<QString>& selected
                     for (auto cluster : clusters)
                     {
                         auto clusterName = cluster.getName();
-                        //if selectedIDs contains cluster.getName()
                         if (std::find(selectedIDs.begin(), selectedIDs.end(), clusterName) != selectedIDs.end())
                         {
                             auto clusterIndices = cluster.getIndices();
@@ -996,7 +927,6 @@ void XSCClusterRankPlugin::publishSelection(const std::vector<QString>& selected
             }
             _pauseSelectionEvent = true;
             ignoreOwnSelectionEcho();
-            //qDebug() << topHselectedIDs;
             _settingsAction.getTopSelectedHierarchyStatus().setString(topHselectedIDs);
             //need to trigger remove table selection event first
             _settingsAction.getRemoveTableSelection().trigger();
@@ -1029,19 +959,9 @@ void XSCClusterRankPlugin::publishSelection(const std::vector<QString>& selected
 
         if (speciesSelectedIndicesCounter.size() > 0)
         {
-            // qDebug() << "XSCClusterRankPlugin::publishSelection: Send selection to core";
             QJsonObject valueStringReference = createJsonTree(speciesSelectedIndicesCounter);
             //print speciesSelectedIndicesCounter
-            /*
-            qDebug() << "*******************";
-            int i = 1;
-            for (auto& [key, value] : speciesSelectedIndicesCounter)
-            {
-                qDebug() << i<< key << " : " << value;
-                i++;
-            }
-            qDebug() << "*******************";
-            */
+
 
             auto mainTreeDataset = mv::data().getDataset<XSCTree>(_settingsAction.getFilterEditTreeDataset().getCurrentDataset().getDatasetId());
             mainTreeDataset->setTreeData(valueStringReference);
@@ -1055,20 +975,11 @@ void XSCClusterRankPlugin::publishSelection(const std::vector<QString>& selected
 
 
     //// ask core for the selection set for the current data set
-    //auto selectionSet = _currentDataSet->getSelection<Points>();
-    //auto& selectionIndices = selectionSet->indices;
 
     //// clear the selection and add the new points
-    //selectionIndices.clear();
-    //selectionIndices.reserve(_currentDataSet->getNumPoints());
-    //for (const auto id : selectedIDs) {
-    //    selectionIndices.push_back(id);
-    //}
 
     //// notify core about the selection change
-    //if (_currentDataSet->isDerivedData())
     //    events().notifyDatasetDataSelectionChanged(_currentDataSet->getSourceDataset<DatasetImpl>());
-    //else
     //    events().notifyDatasetDataSelectionChanged(_currentDataSet);
 
     // The work above can take a moment on large selections; the echo of the click is delivered after this function returns,
@@ -1193,7 +1104,6 @@ void XSCClusterRankPlugin::createHierarchy(qsizetype index, const Dataset<Datase
             return;
     }
     _model.clear();
-    //  _model.invisibleRootItem()->setData("Hierarchy", Qt::DisplayRole);
 
     QStringList finalLevelItems;
     for (qsizetype i = 0; i < _selectedDatasetsAction.size(); ++i)
@@ -1261,7 +1171,7 @@ QVariantMap XSCClusterRankPlugin::toVariantMap() const
 }
 
 // =============================================================================
-// Plugin Factory 
+// Plugin Factory
 // =============================================================================
 
 XSCClusterRankPluginFactory::XSCClusterRankPluginFactory()

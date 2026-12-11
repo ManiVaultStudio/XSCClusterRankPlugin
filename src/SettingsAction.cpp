@@ -13,7 +13,6 @@
 #include "lib/Distance/kissrandom.h"
 #include "lib/JSONnlohmann/json.hpp"
 #include "lib/Clustering/fastcluster.h"
-//#include "lib/NewickComparator/newick_comparator.h" //https://github.com/MaciejSurowiec/Maximum_agreement_subtree_problem
 #include <stack>
 #include <sstream>
 #include <QString>
@@ -97,9 +96,7 @@ std::string jsonToNewick(const nlohmann::json& node, const std::vector<QString>&
 
 void printMap(const std::map<QString, std::map<QString, float>>& map) {
     for (const auto& outerPair : map) {
-        //std::cout << "Cluster Name: " << outerPair.first.toStdString() << std::endl;
         for (const auto& innerPair : outerPair.second) {
-            //std::cout << "    Gene Name: " << innerPair.first.toStdString() << ", Expression Value: " << innerPair.second << std::endl;
         }
     }
 }
@@ -107,7 +104,7 @@ float calculateMean(const std::vector<float>& v) {
     if (v.empty())
         return 0.0f;
 
-    
+
     float sum = 0.0f;
     #ifdef _WIN32
         sum = std::reduce(std::execution::par, v.begin(), v.end());
@@ -120,7 +117,7 @@ float calculateMean(const std::vector<float>& v) {
     return mean;
 }
 struct Statistics {
-    float mean; 
+    float mean;
     float variance;
     float stdDeviation;
 };
@@ -210,7 +207,7 @@ QVariant SettingsAction::createModelFromData(const QStringList& returnGeneList, 
         headerTitle = QString("Mean ") + headerTitle;
         model->setHorizontalHeaderItem(i, new QStandardItem(headerTitle));
     }
-    
+
 
     std::map<QString, QString> newickTrees;
     for (auto gene : returnGeneList)
@@ -249,7 +246,6 @@ QVariant SettingsAction::createModelFromData(const QStringList& returnGeneList, 
         hclust_fast(numOfLeaves, distmat, opt_method, merge, height);
         std::string newick = mergeToNewick(merge, numOfLeaves);
         int totalChars = newick.length();
-        //std::cout << "\nOriginal Newick format: " << newick << std::endl;
         //add gene and newick to newickTrees
         newickTrees.insert(std::make_pair(gene, QString::fromStdString(newick)));
 
@@ -263,11 +259,9 @@ QVariant SettingsAction::createModelFromData(const QStringList& returnGeneList, 
         row.push_back(new QStandardItem(QString::number(stats.variance)));
         row.push_back(new QStandardItem(""));
         QString key = gene;
-        //qDebug() << "\n**Trying to find key:" << gene << "\n";
         auto it = geneCounter.find(key);
         if (it != geneCounter.end()) {
             QString value = QString::number((it->second).size()) + "/" + QString::number(numOfSpecies) + " Species";
-            //qDebug() << "Key found. Value:" << value << "\n";
             row.push_back(new QStandardItem(value));
         }
         else {
@@ -277,7 +271,7 @@ QVariant SettingsAction::createModelFromData(const QStringList& returnGeneList, 
 
 
         row.push_back(new QStandardItem(QString::number(-1)));
-        
+
         row.push_back(new QStandardItem(QString::number(stats.stdDeviation)));
         row.push_back(new QStandardItem(QString::number(stats.mean)));
         QString speciesGeneAppearancesComb;
@@ -298,32 +292,23 @@ QVariant SettingsAction::createModelFromData(const QStringList& returnGeneList, 
         //QStandardItem* verticalHeaderItem = new QStandardItem(QString::number(geneCounter[gene]));
 
         // Add the new item to the model's vertical header
-       // model->setVerticalHeaderItem(model->rowCount(), verticalHeaderItem);
 
         // Add the row to the model
         model->appendRow(row);
     }
 
-    //qDebug() << "***********Access location\n";
-    //for (auto& pair : geneCounter) {
-    //    std::cout << "Gene: " << pair.first.toStdString() << ", Count: " << pair.second << std::endl;
-    //}
 
     //print newickTrees
-    //for (auto& pair : newickTrees) {
-    //    std::cout << "Gene: " << pair.first.toStdString() << ", Newick: " << pair.second.toStdString() << std::endl;
-    //}
 
 
 
     //check which newick trees are exactly similar to "(((((((20,(((24,((25,9),(12,11))),(19,15)),(22,21))),((1,17),23)),((2,18),(8,6))),(14,10)),(3,16)),(7,5)),(13,4));" and add color "#00a2ed" to the genes
     // Define the target newick tree and color
-    //std::string targetNewick = "((((((20,(((((18,24),(19,17)),16),(11,25)),(9,6))),(23,4)),((3,1),(15,(22,((13,2),7))))),(10,5)),(8,21)),(12,14));";
     QString targetColor = "#fdb900";
     std::string targetNewick="";
     QStringList fullTreeNames;
 
-    //iterate std::map<QString, std::map<QString, float>> map and fill keys in std::vector<QString> leafNames 
+    //iterate std::map<QString, std::map<QString, float>> map and fill keys in std::vector<QString> leafNames
     std::vector<QString> leafnames;
     for (const auto& outerPair : map) {
         leafnames.push_back(outerPair.first);
@@ -348,279 +333,6 @@ QVariant SettingsAction::createModelFromData(const QStringList& returnGeneList, 
         }
 
     }
-
-    /*
-
-    auto jsonTree = nlohmann::json::parse(jsonString);
-    std::string targetNewick = jsonToNewick(jsonTree, leafnames);
-    targetNewick += ";";  // End of Newick string
-
-    */
-    /*if (fullTreeNames.size()>0 && leafnames.size()>0 && targetNewick != "")
-    {
-
-   //convert  std::vector<QString> to QStringList leafnames
-        QStringList copyleafNames;
-        for (auto& leaf : leafnames) {
-            copyleafNames.push_back(leaf);
-        }
-
-       
-
-    if(areSameIgnoreOrder(fullTreeNames, copyleafNames)){
-    // Iterate over the newickTrees map
-    for (auto& pair : newickTrees) {
-/*
-        qDebug() << "\n*****************";
-        qDebug() << "First tree: " << pair.second;
-        qDebug() << "Second tree: " << QString::fromStdString(targetNewick);
-        qDebug() << "*****************\n";
-        */
-        //add a ";" to the end of the string pair.second.toStdString()
-        /*std::string modifiedNewick = pair.second.toStdString();
-        
-
-       const char* string1 = targetNewick.c_str();
-       const char* string2 = modifiedNewick.c_str();
-        
-        //const char* string1 = "(((((((20,(((24,((25,9),(12,11))),(19,15)),(22,21))),(23,(1,17))),((2,18),(8,6))),(14,10)),(3,16)),(7,5)),(13,4));";
-        //const char* string2 = "(((((((20,(((24,((25,9),(12,11))),(19,15)),(22,21))),((1,17),23)),((2,18),(8,6))),(14,10)),(16,3)),(7,5)),(13,4));";
-
-    // Create two Tree objects
-        Tree t1;
-        Tree t2;
-
-        // Change the standard input to read from the strings
-        freopen("CON", "r", stdin);
-        FILE* file1;
-        FILE* file2;
-        fopen_s(&file1, "file1.txt", "w");
-        fputs(string1, file1);
-        if (file1 != nullptr) {
-            fclose(file1);
-        }
-        
-        fopen_s(&file2, "file2.txt", "w");
-        fputs(string2, file2);
-        if (file1 != nullptr) {
-            fclose(file2);
-        }
-
-        // Read tree structures from the strings
-        freopen("file1.txt", "r", stdin);
-        t1.CreateTree();
-        freopen("file2.txt", "r", stdin);
-        t2.CreateTree();
-
-        // Calculate and print the similarity
-        int sim = Calculate(&t1, &t2); // sim is the minimum number of leaves to remove to make the trees isomorphic
-        
-       /* qDebug() << "\n*****************\n"
-            << "First tree: " << string1
-            << "\nSecond tree: " << string2
-            << "\nSimvalue: " << sim
-            << "\n*****************\n"; */
-
-        //qDebug()<<"\n****Simvalue: "<<sim<<"****\n";
-
-        // If the current newick tree is the same as the target
-
-        /*float similarity = 1.0 - static_cast<float>(sim) / static_cast<float>(numOfSpecies); //the similarity between two Newick trees,
-
-
-        //insert pair.first modifiedNewick similarity to treeSimilarities
-        std::pair<QString, float>  temp;
-        temp.first = createJsonTreeFromNewick(QString::fromStdString(modifiedNewick), leafnames);
-        temp.second = similarity;
-        treeSimilarities.insert(std::make_pair(pair.first, temp));
-        /*
-         1.	Calculate(&t1, &t2) is a function that takes two trees in Newick format and returns the minimum number of leaves that need to be removed to make them isomorphic.
-2.	sim is the result of this calculation.
-3.	numOfSpeciesLeaves is presumably the total number of leaves in the tree (or in both trees if they have the same number of leaves).
-4.	static_cast<float>(sim) / static_cast<float>(numOfSpeciesLeaves) calculates the proportion of leaves that need to be removed to make the trees isomorphic.
-5.	1.0 - static_cast<float>(sim) / static_cast<float>(numOfSpeciesLeaves) then subtracts this proportion from 1 to give the proportion of leaves that do not need to be removed, which can be interpreted as a measure of similarity between the trees.
-         if no leaves need to be removed (i.e., the trees are already isomorphic), sim will be 0, and the similarity will be 1.0. If all leaves need to be removed, sim will be equal to numOfSpeciesLeaves, and the similarity will be 0.
-        */
-        /*
-        int x= (1-treeSimilarityScore)*numOfSpecies;
-        
-        if (sim <= x) {
-            // Find the corresponding gene in the model
-            QList<QStandardItem*> items = model->findItems(pair.first);
-            for (auto& item : items) {
-                // Get the row of the item
-                int row = item->row();
-                // Set the background color of each item in the row
-                for (int i = 0; i < model->columnCount(); i++) {
-                    QStandardItem* itemInRow = model->item(row, i);
-                    if (itemInRow) {
-                        itemInRow->setBackground(QBrush(QColor(targetColor)));
-                    }
-                }
-            }
-        }
-
-        */
-    /*}
-
-}
-    }
-
-    //check which newick trees are the same and group them together
-    /*
-    std::map<QString, std::vector<QString>> clusteringMap;
-
-    for (auto it = newickTrees.begin(); it != newickTrees.end(); ++it) {
-        QString currentNewick = it->second;
-        QString currentGene = it->first;
-        if (clusteringMap.empty()) {
-            clusteringMap[currentNewick] = { currentGene };
-        }
-        else {
-            bool found = false;
-            for (auto& cluster : clusteringMap) {
-                QString clusterNewick = cluster.first;
-                if (currentNewick == clusterNewick) {
-                    cluster.second.push_back(currentGene);
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                clusteringMap[currentNewick] = { currentGene };
-            }
-        }
-    }
-    */
-    //QStringList colorCodes = {"#8dd3c7" ,"#ffffb3"}
-
-    //colors
-    // left right color codes https://encycolorpedia.com/00a2ed #ff5d12 and #00a2ed  or #0fb1e0 and #f04e1f
-    //testing
-    //clusteringMap[clusteringMap.begin()->first] = { "VSTM5", "REC8", "TPGS2" }; 
-    //clusteringMap[(++clusteringMap.begin())->first] = { "FGD6", "ANGEL1","FANCC" };
-    
-    
-    //print clusteringMap    '
-    /*for (auto& cluster : clusteringMap) {
-        QString newick = cluster.first;
-        std::vector<QString> genes = cluster.second;
-
-        if (genes.size() > 1) {
-            std::cout << "Newick: " << newick.toStdString() << std::endl;
-            std::cout << "Genes: ";
-            for (auto& gene : genes) {
-                std::cout << gene.toStdString() << ", ";
-            }
-            std::cout << std::endl;
-        }
-
-    }
-    */
-    /*
-    QStringList colorCodes = { "#8dd3c7", "#ffffb3", "#bebada", "#fb8072", "#80b1d3", "#fdb462", "#b3de69", "#fccde5", "#d9d9d9", "#bc80bd", "#ccebc5", "#ffed6f", "#a6cee3", "#1f78b4", "#b2df8a", "#33a02c", "#fb9a99", "#e31a1c", "#fdbf6f", "#ff7f00", "#cab2d6", "#6a3d9a", "#ffff99", "#b15928" };
-    int colorIndex = 0;
-    for (auto& cluster : clusteringMap) {
-        QString newick = cluster.first;
-        std::vector<QString> genes = cluster.second;
-
-        if (genes.size() > 1) {
-            for (auto& gene : genes) {
-                for (int i = 0; i < model->rowCount(); i++) {
-                    if (model->item(i, 0)->text() == gene) {
-                        for (int j = 0; j < model->columnCount(); j++) {
-                            model->item(i, j)->setBackground(QBrush(QColor(colorCodes[colorIndex])));
-                        }
-                    }
-                }
-            }
-            colorIndex = (colorIndex + 1) % colorCodes.size();
-        }
-    }
-
-    */
-
-    //based on first column string value from  model, update the 4th column vaLUE   from treeSimilarities
-    /*for (int i = 0; i < model->rowCount(); i++) {
-        QString gene = model->item(i, 0)->text();
-        //qDebug() <<"Gene: " << gene;
-        //qDebug() << "Tree Similarity: " << treeSimilarities[gene];
-        auto it = treeSimilarities.find(gene);
-        auto map = it->second;
-        auto similarity = map.second;
-        auto newick= map.first;
-
-        if (it != treeSimilarities.end()) {
-
-            model->item(i, 2)->setText(newick);
-            model->item(i, 4)->setText(QString::number(similarity));
-        }
-    }
-
-
-
-    return QVariant::fromValue(model);
-
-}
-*/
-/*QVariant SettingsAction::findTopNGenesPerCluster(const std::map<QString, std::map<QString, float>>& map, int n, QString datasetId, float treeSimilarityScore) {
-    
-    if (map.empty() || n <= 0) {
-        return QVariant();
-    }
-
-    QSet<QString> geneList;
-    QStringList returnGeneList;
-    std::map<QString, std::vector<QString>> geneAppearanceCounter;
-
-    for (const auto& outerPair : map) {
-        // Convert map to vector of pairs
-        std::vector<std::pair<QString, float>> geneExpressionVec(outerPair.second.begin(), outerPair.second.end());
-
-        // Sort the vector in descending order based on the expression value
-        std::sort(geneExpressionVec.begin(), geneExpressionVec.end(), [](const auto& a, const auto& b) {
-            return a.second > b.second;
-        });
-
-        // Add the top n genes to the geneList and initialize their count in geneAppearanceCounter
-        for (int i = 0; i < std::min(n, static_cast<int>(geneExpressionVec.size())); ++i) {
-            geneList.insert(geneExpressionVec[i].first);
-        }
-    }
-
-    // Convert QSet<QString> geneList to QStringList returnGeneList
-    returnGeneList = QStringList(geneList.begin(), geneList.end());
-
-    // Increment count for each gene in geneList for the geneAppearanceCounter for top n genes
-    for (const auto& outerPair : map) {
-        // Convert map to vector of pairs
-        std::vector<std::pair<QString, float>> geneExpressionVec(outerPair.second.begin(), outerPair.second.end());
-
-        // Sort the vector in descending order based on the expression value
-        std::sort(geneExpressionVec.begin(), geneExpressionVec.end(), [](const auto& a, const auto& b) {
-            return a.second > b.second;
-        });
-
-        for (int i = 0; i < std::min(n, static_cast<int>(geneExpressionVec.size())); ++i) {
-            // If geneExpressionVec[i].first is present in the key of geneAppearanceCounter, push the outerpair.first in the vector
-            if (geneList.contains(geneExpressionVec[i].first)) {
-                geneAppearanceCounter[geneExpressionVec[i].first].push_back(outerPair.first);
-            }
-
-        }
-    }
-
-    //qDebug() << "***********Insert location\n";
-    //for (auto& pair : geneAppearanceCounter) {
-    //    std::cout << "Gene: " << pair.first.toStdString() << ", Count: " << pair.second << std::endl;
-    //}
-    QVariant returnValue;
-    //QVariant returnValue = createModelFromData(returnGeneList, map, datasetId, treeSimilarityScore, geneAppearanceCounter,n);
-
-    return returnValue;
-}
-*/
-
 
 
 SettingsAction::~SettingsAction()
@@ -669,10 +381,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     _hierarchyMiddleClusterDataset.setSerializationName("CSCCR:HierarchyMiddleClusterDataset");
     _hierarchyBottomClusterDataset.setSerializationName("CSCCR:HierarchyBottomClusterDataset");
     _selectedClusterNamesVariant.setSerializationName("CSCCR:SelectedClusterNamesVariant");
-    //_filteredGeneNamesVariant.setSerializationName("CSCCR:FilteredGeneNamesVariant");
-    //_updateButtonForGeneFiltering.setSerializationName("CSCCR:UpdateButtonForGeneFiltering");
     _speciesNamesDataset.setSerializationName("CSCCR:SpeciesNamesDataset");
-    //_topNGenesFilter.setSerializationName("CSCCR:TopNGenesFilter");
     _referenceTreeDataset.setSerializationName("CSCCR:ReferenceTreeDataset");
     _filterEditTreeDataset.setSerializationName("CSCCR:FilterTreeDataset");
     _createPointSelectTree.setSerializationName("CSCCR:CreatePointSelectTreeTrigger");
@@ -682,7 +391,6 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     _rightClickedCluster.setSerializationName("CSCCR:RightClickedCluster");
     _clearRightClickedCluster.setSerializationName("CSCCR:ClearRightClickedCluster");
     _topSelectedHierarchyStatus.setSerializationName("CSCCR:TopSelectedHierarchyStatus");
-    //_treeSimilarity.setSerializationName("CSCCR:TreeSimilarity");
 
     setText("XSC Cluster Rank Settings");
     _mainPointsDataset.setIconByName("database");
@@ -694,13 +402,9 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     qttooltipkit::set(_hierarchyMiddleClusterDataset, _hierarchyMiddleClusterDataset.text(), tr("Cluster dataset for the middle level. It must belong to the selected point dataset."));
     qttooltipkit::set(_hierarchyBottomClusterDataset, _hierarchyBottomClusterDataset.text(), tr("Cluster dataset for the leaf level. It must belong to the selected point dataset."));
     qttooltipkit::set(_selectedClusterNamesVariant, tr("Selected clusters"), tr("Cluster names shared with linked analysis views."));
-    //_filteredGeneNamesVariant.setToolTip("Filtered Gene Names Variant");
-    //_updateButtonForGeneFiltering.setToolTip("Filter Genes Trigger");
     qttooltipkit::set(_speciesNamesDataset, _speciesNamesDataset.text(), tr("Species clusters used to summarize how many selected cells belong to each species."));
     qttooltipkit::set(_filterEditTreeDataset, _filterEditTreeDataset.text(), tr("Species tree that receives the selected-cell counts for GeneDetect."));
     qttooltipkit::set(_createPointSelectTree, _createPointSelectTree.text(), tr("Send the current point selection to the species tree and update GeneDetect."));
-    //_topNGenesFilter.setToolTip("Top N Genes Filter");
-    //_topNGenesFilter.initialize(1, 100, 10);
     qttooltipkit::set(_referenceTreeDataset, _referenceTreeDataset.text(), tr("Reference species tree used to order species in the hierarchy view."));
     qttooltipkit::set(_geneNamesConnection, _geneNamesConnection.text(), tr("Gene selection shared with GeneDetect."));
     qttooltipkit::set(_clusterOrder, _clusterOrder.text(), tr("Current cluster order used by the hierarchy chart."));
@@ -714,8 +418,6 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     qttooltipkit::set(_subsamplePercentValue, _subsamplePercentValue.text(), tr("Percentage of points to keep from each selected cluster."));
     qttooltipkit::set(_subsampleInplace, _subsampleInplace.text(), tr("Replace the current point dataset with sampled points instead of adding a separate dataset."));
     qttooltipkit::set(_generateTreeDataFilesPerClusterStart, _generateTreeDataFilesPerClusterStart.text(), tr("Export one tree-data file for each cluster."));
-    //_treeSimilarity.setToolTip("Tree Similarity");
-   // _treeSimilarity.initialize(0.0, 1.0, 1.0, 2);
     _subsamplePercentValue.initialize(1.00, 100.00, 15.00, 2);
     _rightClickedCluster.setString("");
     _subsampleByLevel.initialize(QStringList{ "Top","Middle","Bottom" }, "Bottom");
@@ -784,11 +486,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     _subsamplingPopupMessage->setStandardButtons(QMessageBox::NoButton);
     _subsamplingPopupMessage->setModal(true);
 
-    //const auto filteredGeneNamesVariantUpdate = [this]() -> void
-    //    {
 
-    //    };
-    //connect(&_filteredGeneNamesVariant, &VariantAction::changed, this, filteredGeneNamesVariantUpdate);
 
     const auto selectedClusterNamesVariantUpdate = [this]() -> void
         {
@@ -999,7 +697,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
 
 
                     }
-                    
+
                     childrenClusterDatasets.insert(std::make_pair(idVal, clusterMap));
                 }
                 else if (child->getDataType() == PointType)
@@ -1031,7 +729,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
                 qDebug() << "Child dataset processed.";
             }
         }
-        
+
         qDebug() << "Number of children cluster datasets: " << childrenClusterDatasets.size();
         qDebug() << "Number of children point datasets: " << childrenPointDatasets.size();
         if (subsampleInplace) {
@@ -1039,7 +737,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
             qDebug() << "Replacing parent point dataset inplace.";
             populatePointDataParent(mainPointsDatasetId, parentPointDataValues);
             qDebug() << "Replacing children point datasets inplace.";
-            
+
             for (auto& childData : childrenPointDatasets)
             {
                 QString dataId = childData.first;
@@ -1047,7 +745,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
                 populatePointDataChild(dataId, dataValues);
             }
             qDebug() << "Replacing children cluster datasets inplace.";
-            
+
             for (auto& childData : childrenClusterDatasets)
             {
                 QString dataId = childData.first;
@@ -1114,10 +812,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     _hierarchyMiddleClusterDataset.setDefaultWidgetFlags(DatasetPickerAction::WidgetFlag::ComboBox);
     _hierarchyBottomClusterDataset.setDefaultWidgetFlags(DatasetPickerAction::WidgetFlag::ComboBox);
     _selectedClusterNamesVariant.setDefaultWidgetFlags(StringAction::WidgetFlag::LineEdit);
-    //_filteredGeneNamesVariant.setDefaultWidgetFlags(StringAction::WidgetFlag::LineEdit);
-    //_updateButtonForGeneFiltering.setDefaultWidgetFlags(TriggerAction::WidgetFlag::IconText);
     _speciesNamesDataset.setDefaultWidgetFlags(DatasetPickerAction::WidgetFlag::ComboBox);
-    //_topNGenesFilter.setDefaultWidgetFlags(IntegralAction::WidgetFlag::SpinBox | IntegralAction::WidgetFlag::Slider);
     _referenceTreeDataset.setDefaultWidgetFlags(DatasetPickerAction::WidgetFlag::ComboBox);
     _filterEditTreeDataset.setDefaultWidgetFlags(DatasetPickerAction::WidgetFlag::ComboBox);
     _createPointSelectTree.setDefaultWidgetFlags(TriggerAction::WidgetFlag::IconText);
@@ -1132,7 +827,6 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     _subsamplePercentValue.setDefaultWidgetFlags(DecimalAction::WidgetFlag::SpinBox | DecimalAction::WidgetFlag::Slider);
     _subsampleInplace.setDefaultWidgetFlags(ToggleAction::CheckBox );
     _generateTreeDataFilesPerClusterStart.setDefaultWidgetFlags(TriggerAction::WidgetFlag::IconText);
-    //_treeSimilarity.setDefaultWidgetFlags(DecimalAction::WidgetFlag::SpinBox | DecimalAction::WidgetFlag::Slider);
     _statusChangedAction.setString("M");
 }
 
@@ -1228,7 +922,7 @@ inline SettingsAction::OptionSelectionAction::OptionSelectionAction(SettingsActi
     //addAction(&_settingsAction.getFilteredGeneNames());
     //addAction(&_settingsAction.getTopNGenesFilter());
    // addAction(&_settingsAction.getUpdateButtonForGeneFiltering());
-   
+
 }
 
 
@@ -1251,9 +945,6 @@ void SettingsAction::fromVariantMap(const QVariantMap& variantMap)
     restoreDataset(_hierarchyMiddleClusterDataset);
     restoreDataset(_hierarchyBottomClusterDataset);
     _selectedClusterNamesVariant.fromParentVariantMap(variantMap);
-    //_filteredGeneNamesVariant.fromParentVariantMap(variantMap);
-    //_updateButtonForGeneFiltering.fromParentVariantMap(variantMap);
-    //_topNGenesFilter.fromParentVariantMap(variantMap);
     restoreDataset(_speciesNamesDataset);
     restoreDataset(_filterEditTreeDataset);
     _createPointSelectTree.fromParentVariantMap(variantMap);
@@ -1264,7 +955,6 @@ void SettingsAction::fromVariantMap(const QVariantMap& variantMap)
     _rightClickedCluster.fromParentVariantMap(variantMap);
     _clearRightClickedCluster.fromParentVariantMap(variantMap);
     _topSelectedHierarchyStatus.fromParentVariantMap(variantMap);
-    //_treeSimilarity.fromParentVariantMap(variantMap);
 }
 
 QVariantMap SettingsAction::toVariantMap() const
@@ -1279,9 +969,6 @@ QVariantMap SettingsAction::toVariantMap() const
     _hierarchyMiddleClusterDataset.insertIntoVariantMap(variantMap);
     _hierarchyBottomClusterDataset.insertIntoVariantMap(variantMap);
     _selectedClusterNamesVariant.insertIntoVariantMap(variantMap);
-    //_filteredGeneNamesVariant.insertIntoVariantMap(variantMap);
-    //_updateButtonForGeneFiltering.insertIntoVariantMap(variantMap);
-    //_topNGenesFilter.insertIntoVariantMap(variantMap);
     _speciesNamesDataset.insertIntoVariantMap(variantMap);
     _referenceTreeDataset.insertIntoVariantMap(variantMap);
     _geneNamesConnection.insertIntoVariantMap(variantMap);
@@ -1292,6 +979,5 @@ QVariantMap SettingsAction::toVariantMap() const
     _rightClickedCluster.insertIntoVariantMap(variantMap);
     _clearRightClickedCluster.insertIntoVariantMap(variantMap);
     _topSelectedHierarchyStatus.insertIntoVariantMap(variantMap);
-    //_treeSimilarity.insertIntoVariantMap(variantMap);
     return variantMap;
 }

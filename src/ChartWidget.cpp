@@ -23,7 +23,7 @@ ChartCommObject::ChartCommObject() :
 void ChartCommObject::js_qt_passSelectionToQt(const QString& data){
     _selectedIDsFromJS.clear();
     _selectedTopIDSFromJS.clear();
-   
+
 
     if (data!="")
     {
@@ -39,15 +39,8 @@ void ChartCommObject::js_qt_passSelectionToQt(const QString& data){
                 _selectedTopIDSFromJS= twoList[1];
 
         }
-        /*
-        // data.split(" @%$,$%@ ") and store in _selectedIDsFromJS.push_back
-        QStringList list = data.split(" @%$,$%@ ");
-        for (const auto& item : list) {
-            _selectedIDsFromJS.push_back(item);
-        }
-        */
-        //qDebug() << "ChartCommObject::js_qt_passSelectionToQt: Not empty";// Selected items : " << _selectedIDsFromJS[0]; // in this case we know that it is only one
-    }    
+
+    }
     else
     {
         qDebug() << "ChartCommObject::js_qt_passSelectionToQt: Empty";
