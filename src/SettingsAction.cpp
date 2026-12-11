@@ -719,16 +719,6 @@ inline SettingsAction::OptionSelectionAction::OptionSelectionAction(SettingsActi
 {
     setText("Options");
     setIcon(mv::util::StyledIcon("wrench"));
-    //addAction(&_settingsAction.getMainPointsDataset());
-    //addAction(&_settingsAction.getHierarchyTopClusterDataset());
-    //addAction(&_settingsAction.getHierarchyMiddleClusterDataset());
-    //addAction(&_settingsAction.getHierarchyBottomClusterDataset());
-    //addAction(&_settingsAction.getSpeciesNamesDataset());
-   ///addAction(&_settingsAction.getReferenceTreeDataset());
-   // addAction(&_settingsAction.getSelectedClusterNames());
-    //addAction(&_settingsAction.getFilteredGeneNames());
-    //addAction(&_settingsAction.getTopNGenesFilter());
-   // addAction(&_settingsAction.getUpdateButtonForGeneFiltering());
 
 }
 

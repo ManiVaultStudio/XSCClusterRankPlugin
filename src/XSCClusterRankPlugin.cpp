@@ -96,7 +96,6 @@ void XSCClusterRankPlugin::init()
     shortcuts.add({ QKeySequence(Qt::MouseButton::LeftButton), "Hover", "Count details" });
     shortcuts.add({ QKeySequence(Qt::ALT), "Zoom in","Mouse left click on parent rectangle" });
     shortcuts.add({ QKeySequence(Qt::ALT), "Zoom out", "Mouse left click on parent rectangle" });
-    //getLearningCenterAction().setPluginTitle("Cluster Hierarchy View");
 
     getWidget().setSizePolicy(QSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding));
 
@@ -309,7 +308,6 @@ void XSCClusterRankPlugin::init()
 
         };
     connect(&_settingsAction.getTopHierarchyRelativeClusterCountInclusion(), &OptionsAction::selectedOptionsChanged, this, getTopHierarchyRelativeClusterCountInclusionUpdate);
-    //connect(&mv::projects(), &AbstractProjectManager::projectOpened, this, hierarchyStrokeforSelected);
     const auto getCreatePointSelectTreeUpdate = [this]() -> void
         {
 
@@ -934,14 +932,6 @@ void XSCClusterRankPlugin::publishSelection(const std::vector<QString>& selected
     }
 
 
-
-    //// ask core for the selection set for the current data set
-
-    //// clear the selection and add the new points
-
-    //// notify core about the selection change
-    //    events().notifyDatasetDataSelectionChanged(_currentDataSet->getSourceDataset<DatasetImpl>());
-    //    events().notifyDatasetDataSelectionChanged(_currentDataSet);
 
     // The work above can take a moment on large selections; the echo of the click is delivered after this function returns,
     // so the period during which it is ignored starts again here.
