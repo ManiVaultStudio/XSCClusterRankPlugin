@@ -11,15 +11,11 @@
 #include <XSCTreeData/XSCTreeData.h>
 #include "lib/Distance/annoylib.h"
 #include "lib/Distance/kissrandom.h"
-#include "lib/JSONnlohmann/json.hpp"
 #include "lib/Clustering/fastcluster.h"
 #include <stack>
 #include <sstream>
 #include <QString>
 #include <cstdio>
-#ifdef _WIN32
-#include <execution>
-#endif
 
 #include <random>
 #include <atomic>
@@ -72,71 +68,6 @@ std::vector<int> convertToIntVector(const std::vector<uint32_t>& input, const st
     });
     return output;
 }
-std::string jsonToNewick(const nlohmann::json& node, const std::vector<QString>& species) {
-    std::string newick;
-    if (node.contains("children")) {
-        newick += "(";
-        for (const auto& child : node["children"]) {
-            newick += jsonToNewick(child, species) + ",";
-        }
-        newick = newick.substr(0, newick.size() - 1);  // Remove trailing comma
-        newick += ")";
-    }
-    if (node.contains("name")) {
-        std::string nodeName = node["name"].get<std::string>();
-        auto it = std::find_if(species.begin(), species.end(), [&nodeName](const QString& str) {
-            return str.compare(QString::fromStdString(nodeName)) == 0;
-            });
-        if (it != species.end()) {
-            newick += std::to_string(std::distance(species.begin(), it) + 1);  // Indices start from 1
-        }
-    }
-    return newick;
-}
-
-void printMap(const std::map<QString, std::map<QString, float>>& map) {
-    for (const auto& outerPair : map) {
-        for (const auto& innerPair : outerPair.second) {
-        }
-    }
-}
-float calculateMean(const std::vector<float>& v) {
-    if (v.empty())
-        return 0.0f;
-
-
-    float sum = 0.0f;
-    #ifdef _WIN32
-        sum = std::reduce(std::execution::par, v.begin(), v.end());
-    #else
-        sum = std::reduce( v.begin(), v.end());
-    #endif
-
-    float mean = sum / v.size();
-
-    return mean;
-}
-struct Statistics {
-    float mean;
-    float variance;
-    float stdDeviation;
-};
-
-Statistics calculateStatistics(const std::vector<float>& numbers) {
-    if (numbers.empty()) {
-        return { 0.0, 0.0, 0.0 };
-    }
-
-    float sum = std::accumulate(numbers.begin(), numbers.end(), 0.0);
-    float mean = sum / numbers.size();
-    float sq_sum = std::inner_product(numbers.begin(), numbers.end(), numbers.begin(), 0.0);
-    float variance = sq_sum / numbers.size() - mean * mean;
-    float stdDeviation = std::sqrt(variance);
-
-    return { mean, variance, stdDeviation };
-}
-
-
 std::string SettingsAction::mergeToNewick(int* merge, int numOfLeaves) {
     std::vector<std::string> labels(numOfLeaves);
     for (int i = 0; i < numOfLeaves; ++i) {
@@ -186,155 +117,11 @@ QString SettingsAction::createJsonTreeFromNewick(const QString& tree, const std:
         qWarning() << "Cannot display malformed cluster tree:" << exception.what();
         return {};
     }
-}std::vector<double> SettingsAction::condensedDistanceMatrix(const std::vector<float>& items) {
+}
+
+std::vector<double> SettingsAction::condensedDistanceMatrix(const std::vector<float>& items) {
     return xsc::detail::condensedAbsoluteDistanceMatrix(items);
 }
-/*
-QVariant SettingsAction::createModelFromData(const QStringList& returnGeneList, const std::map<QString, std::map<QString, float>>& map,  const QString& treeDatasetId ,const float& treeSimilarityScore, const std::map<QString, std::vector<QString>>& geneCounter, const int& n) {
-
-    if (returnGeneList.isEmpty() || map.empty()) {
-        return QVariant();
-    }
-
-    QStandardItemModel* model = new QStandardItemModel();
-    QStringList initColumnNames = { "ID",  "Variance", "Newick tree","Top "+QString::number(n)+" Appearances","Similarity with Reference Tree", "Standard Deviation","Grand Mean","Gene Apearance Species"};
-    model->setHorizontalHeaderLabels(initColumnNames);
-    int numOfSpecies = map.size();
-    std::map<QString, std::map<QString, float>>::const_iterator it = map.begin();
-    for (int i = 0 + initColumnNames.size(); i < numOfSpecies + initColumnNames.size(); i++, it++) {
-        QString headerTitle = it->first;
-        headerTitle.replace("_", " ");
-        headerTitle = QString("Mean ") + headerTitle;
-        model->setHorizontalHeaderItem(i, new QStandardItem(headerTitle));
-    }
-
-
-    std::map<QString, QString> newickTrees;
-    for (auto gene : returnGeneList)
-    {
-        QList<QStandardItem*> row;
-        std::vector<float> numbers;
-
-
-        for (const auto& outerPair : map) {
-            QString outerKey = outerPair.first;
-            const std::map<QString, float>& innerMap = outerPair.second;
-            try {
-                numbers.push_back(innerMap.at(gene));
-            }
-            catch (const std::out_of_range& e) {
-                numbers.push_back(0);
-            }
-
-
-
-        }
-
-        const std::unordered_map<std::string, int> clusteringTypeMap = {
-    {"Complete", HCLUST_METHOD_COMPLETE},
-    {"Average", HCLUST_METHOD_AVERAGE},
-    {"Median", HCLUST_METHOD_MEDIAN}
-        };
-        std::string clusteringTypecurrentText = "Single";  //"Single","Complete", "Average","Median"
-        int opt_method = clusteringTypeMap.count(clusteringTypecurrentText) ? clusteringTypeMap.at(clusteringTypecurrentText) : HCLUST_METHOD_SINGLE;
-
-        auto numOfLeaves = numOfSpecies;
-        double* distmat = condensedDistanceMatrix(numbers);
-
-        int* merge = new int[2 * (numOfLeaves - 1)];
-        double* height = new double[numOfLeaves - 1];
-        hclust_fast(numOfLeaves, distmat, opt_method, merge, height);
-        std::string newick = mergeToNewick(merge, numOfLeaves);
-        int totalChars = newick.length();
-        //add gene and newick to newickTrees
-        newickTrees.insert(std::make_pair(gene, QString::fromStdString(newick)));
-
-        delete[] distmat;
-        delete[] merge;
-        delete[] height;
-
-        Statistics stats = calculateStatistics(numbers);
-
-        row.push_back(new QStandardItem(gene));
-        row.push_back(new QStandardItem(QString::number(stats.variance)));
-        row.push_back(new QStandardItem(""));
-        QString key = gene;
-        auto it = geneCounter.find(key);
-        if (it != geneCounter.end()) {
-            QString value = QString::number((it->second).size()) + "/" + QString::number(numOfSpecies) + " Species";
-            row.push_back(new QStandardItem(value));
-        }
-        else {
-            qDebug() << "Key "<< gene<<"not found.\n";
-            row.push_back(new QStandardItem("N/A"));
-        }
-
-
-        row.push_back(new QStandardItem(QString::number(-1)));
-
-        row.push_back(new QStandardItem(QString::number(stats.stdDeviation)));
-        row.push_back(new QStandardItem(QString::number(stats.mean)));
-        QString speciesGeneAppearancesComb;
-        for (const auto& str : it->second) {
-            if (!speciesGeneAppearancesComb.isEmpty()) {
-                speciesGeneAppearancesComb += ";";
-            }
-            speciesGeneAppearancesComb += str;
-        }
-
-        row.push_back(new QStandardItem(speciesGeneAppearancesComb));
-        for (auto numb : numbers)
-        {
-            row.push_back(new QStandardItem(QString::number(numb)));
-        }
-
-        // Create a new item for the vertical header
-        //QStandardItem* verticalHeaderItem = new QStandardItem(QString::number(geneCounter[gene]));
-
-        // Add the new item to the model's vertical header
-
-        // Add the row to the model
-        model->appendRow(row);
-    }
-
-
-    //print newickTrees
-
-
-
-    //check which newick trees are exactly similar to "(((((((20,(((24,((25,9),(12,11))),(19,15)),(22,21))),((1,17),23)),((2,18),(8,6))),(14,10)),(3,16)),(7,5)),(13,4));" and add color "#00a2ed" to the genes
-    // Define the target newick tree and color
-    QString targetColor = "#fdb900";
-    std::string targetNewick="";
-    QStringList fullTreeNames;
-
-    //iterate std::map<QString, std::map<QString, float>> map and fill keys in std::vector<QString> leafNames
-    std::vector<QString> leafnames;
-    for (const auto& outerPair : map) {
-        leafnames.push_back(outerPair.first);
-    }
-
-
-
-    std::map<QString, std::pair<QString, float>> treeSimilarities;
-    if (treeDatasetId != "")
-    {
-        auto fullTreeData = mv::data().getDataset<XSCTree>(treeDatasetId);
-        if (fullTreeData.isValid())
-        {
-            fullTreeNames = fullTreeData->getTreeLeafNames();
-            auto treeData = fullTreeData->getTreeData();
-
-            QJsonDocument jsonDoc(treeData);
-            auto temp = jsonDoc.toJson(QJsonDocument::Compact).toStdString();
-            auto jsonTree = nlohmann::json::parse(temp);
-            targetNewick = jsonToNewick(jsonTree, leafnames);
-            targetNewick += ";";  // End of Newick string
-        }
-
-    }
-
-
 SettingsAction::~SettingsAction()
 {
     delete _subsamplingPopupMessage;
@@ -486,7 +273,9 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     _subsamplingPopupMessage->setStandardButtons(QMessageBox::NoButton);
     _subsamplingPopupMessage->setModal(true);
 
+    //    {
 
+    //    };
 
     const auto selectedClusterNamesVariantUpdate = [this]() -> void
         {
