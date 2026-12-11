@@ -16,6 +16,8 @@
 #include <sstream>
 #include <QString>
 #include <cstdio>
+#include <exception>
+#include <mutex>
 
 #include <random>
 #include <atomic>
@@ -28,10 +30,15 @@ namespace
 template<typename PointDataset>
 std::vector<float> streamSelectedColumn(const PointDataset& dataset, const std::size_t dimension, const std::vector<std::uint64_t>& rows)
 {
+    if (!dataset.isValid())
+        throw std::invalid_argument("Cannot read selected rows from an invalid point dataset");
+    if (dimension >= dataset->getNumDimensions())
+        throw std::out_of_range("Requested point-data dimension is outside the dataset");
+
     std::vector<float> column;
     column.reserve(rows.size());
-    dataset->visitColumns(dimension, 1, rows, [&column](const PointDataAccessView& view) {
-        if (view.columns != 1)
+    dataset->visitColumns(dimension, 1, rows, [&column, &rows](const PointDataAccessView& view) {
+        if (view.columns != 1 || column.size() > rows.size() || view.rows > rows.size() - column.size())
             throw std::runtime_error("Point-data column visitor returned an unexpected shape");
         for (std::uint64_t row = 0; row < view.rows; ++row)
             column.push_back(xsc::detail::readPointAccessValue(view, row));
@@ -135,10 +142,7 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     _hierarchyMiddleClusterDataset(this, "Middle Hierarchy"),
     _hierarchyBottomClusterDataset(this, "Bottom Hierarchy"),
     _selectedClusterNamesVariant(this, "Selected Cluster Names Variant"),
-    //_filteredGeneNamesVariant(this, "Filtered Gene Names Variant"),
-    //_updateButtonForGeneFiltering(this, "Filter Genes Trigger"),
     _speciesNamesDataset(this, "Species Names"),
-    //_topNGenesFilter(this, "Top N Genes Filter"),
     _optionSelectionAction(*this),
     _referenceTreeDataset(this, "Reference Tree"),
     _filterEditTreeDataset(this, "Filter Tree"),
@@ -157,7 +161,6 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
     _rightClickedCluster(this, "Right Clicked Cluster"),
     _clearRightClickedCluster(this, "Clear Right Clicked Cluster"),
     _topSelectedHierarchyStatus(this, "Top Selected Hierarchy Status")
-    //_treeSimilarity(this, "Tree Similarity")
 {
     setSerializationName("CSCCR:XSC Cluster Rank Settings");
     _mainPointsDataset.setSerializationName("CSCCR:MainPointsDataset");
@@ -431,6 +434,8 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
             std::vector<std::size_t> dimensions(dimensionCount);
             std::iota(dimensions.begin(), dimensions.end(), std::size_t{ 0 });
             std::atomic<bool> readSucceeded{ true };
+            std::exception_ptr readError;
+            std::mutex readErrorMutex;
             QThreadPool readPool;
             const auto workerCount = std::max(1, std::min({ QThread::idealThreadCount(), static_cast<int>(dimensionCount), 4 }));
             readPool.setMaxThreadCount(workerCount);
@@ -445,11 +450,24 @@ SettingsAction::SettingsAction(XSCClusterRankPlugin& XSCClusterRankPlugin) :
                             readSucceeded.store(false, std::memory_order_relaxed);
                     } catch (...) {
                         readSucceeded.store(false, std::memory_order_relaxed);
+                        const std::lock_guard<std::mutex> lock(readErrorMutex);
+                        if (!readError)
+                            readError = std::current_exception();
                     }
                 });
                 QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
-                if (!readSucceeded.load(std::memory_order_relaxed))
+                if (!readSucceeded.load(std::memory_order_relaxed)) {
+                    if (readError) {
+                        try {
+                            std::rethrow_exception(readError);
+                        } catch (const std::exception& exception) {
+                            qWarning() << "Selected point-data streaming failed:" << exception.what();
+                        } catch (...) {
+                            qWarning() << "Selected point-data streaming failed with an unknown error.";
+                        }
+                    }
                     return false;
+                }
             }
             return true;
         };

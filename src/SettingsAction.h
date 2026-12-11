@@ -131,7 +131,6 @@ public: // Action getters
 
 
 
-    //DecimalAction& getTreeSimilarity() { return _treeSimilarity; }
     std::vector<double> condensedDistanceMatrix(const std::vector<float>& items);
     std::string mergeToNewick(int* merge, int numOfLeaves);
     QString createJsonTreeFromNewick(const QString& tree, const std::vector<QString>& leafNames);
@@ -140,8 +139,6 @@ public: // Action getters
     void populateClusterData(QString& datasetId, std::map<QString, std::pair<QColor, std::vector<int>>>& clusterMap);
     void updateButtonTriggeredForTreeCreation();
     private:
-        //QVariant createModelFromData(const QStringList& returnGeneList, const std::map<QString, std::map<QString, float>>& map, const QString& treeDatasetId, const float& treeSimilarityScore, const std::map<QString, std::vector<QString>>& geneCounter, const int& n);
-        //QVariant findTopNGenesPerCluster(const std::map<QString, std::map<QString, float>>& map, int n, QString datasetId, float treeSimilarityScore);
 
 public: // Serialization
 

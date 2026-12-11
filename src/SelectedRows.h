@@ -7,12 +7,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <cmath>
+#include <functional>
 #include <limits>
 #include <stdexcept>
 #include <string>
-#include <functional>
+#include <type_traits>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <PointData/storage/interface/PointDataAccess.h>
@@ -203,15 +204,30 @@ inline bool copySelectedColumn(const std::vector<float>& selectedColumn, const s
 template <typename ClusterIndices>
 std::vector<int> selectedOutputRowsForCluster(const std::vector<int>& selectedPointIds, const ClusterIndices& clusterPointIds)
 {
+    const auto maximumRepresentableRows = static_cast<std::size_t>(std::numeric_limits<int>::max()) + 1;
+    if (selectedPointIds.size() > maximumRepresentableRows)
+        throw std::length_error("Selected point list exceeds the supported output-row range");
+
     std::unordered_map<int, std::vector<int>> outputRowsByPointId;
     outputRowsByPointId.reserve(selectedPointIds.size());
 
-    for (std::size_t outputRow = 0; outputRow < selectedPointIds.size(); ++outputRow)
+    for (std::size_t outputRow = 0; outputRow < selectedPointIds.size(); ++outputRow) {
+        if (selectedPointIds[outputRow] < 0)
+            throw std::out_of_range("Selected point ID cannot be negative");
         outputRowsByPointId[selectedPointIds[outputRow]].push_back(static_cast<int>(outputRow));
+    }
 
     std::vector<int> outputRows;
     for (const auto clusterPointId : clusterPointIds)
     {
+        using PointId = std::remove_cvref_t<decltype(clusterPointId)>;
+        if constexpr (std::is_signed_v<PointId>) {
+            if (clusterPointId < 0)
+                throw std::out_of_range("Cluster point ID cannot be negative");
+        }
+        if (static_cast<std::uintmax_t>(clusterPointId) > static_cast<std::uintmax_t>(std::numeric_limits<int>::max()))
+            throw std::out_of_range("Cluster point ID exceeds the supported range");
+
         const auto found = outputRowsByPointId.find(static_cast<int>(clusterPointId));
         if (found != outputRowsByPointId.end())
             outputRows.insert(outputRows.end(), found->second.begin(), found->second.end());
